@@ -2,10 +2,18 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from app.core.lastfm import authenticated_api_request
+from app.models.album import Album
+from app.models.artist import Artist
 from app.models.listening_history import ListeningHistory
+from app.models.track import Track
 from app.schemas.lastfm import LastFMTrack
-from app.services.lastfm import make_user_lastfm_request
-from app.services.metadata_sync import sync_track_metadata_if_needed
+from app.services.lastfm import get_user_lastfm_connection
+from app.services.metadata_sync import (
+    apply_stale_metadata,
+    fetch_stale_metadata,
+    get_metadata_sync_status,
+)
 from app.services.music_metadata import resolve_track_metadata
 
 
@@ -20,11 +28,21 @@ async def sync_listening_history(
     user_id: int,
     page: int = 1,
 ) -> int:
+    # Retrieves the user's Last.fm connection and session key.
+    connection_data = get_user_lastfm_connection(user_id, db)
+
+    if not connection_data:
+        return 0
+
+    _, session_key = connection_data
+
+    # Ends the database transaction before making the external API request.
+    db.commit()
+
     # Fetches the user's 20 most recently played tracks.
-    response = await make_user_lastfm_request(
-        user_id=user_id,
+    response = await authenticated_api_request(
+        session_key=session_key,
         method="user.getRecentTracks",
-        db=db,
         params={
             "limit": "20",
             "page": str(page),
@@ -125,8 +143,38 @@ async def sync_listening_history(
         if existing_history:
             continue
 
-        # Synchronizes missing or stale music metadata.
-        await sync_track_metadata_if_needed(artist, album, track, db)
+        # Determines which related entities need metadata synchronization.
+        metadata_status = get_metadata_sync_status(artist, album, track)
+
+        # Saves the entity IDs before ending the database transaction.
+        artist_id = artist.id if artist is not None else None
+        album_id = album.id if album is not None else None
+        track_id = track.id
+
+        # Ends the database transaction before fetching metadata.
+        db.commit()
+
+        # Fetches stale metadata from Last.fm.
+        stale_metadata = await fetch_stale_metadata(
+            artist_name=metadata.artist,
+            album_name=metadata.album,
+            track_name=metadata.name,
+            status=metadata_status,
+        )
+
+        # Reloads the related entities in a new database transaction.
+        artist = db.get(Artist, artist_id) if artist_id is not None else None
+        album = db.get(Album, album_id) if album_id is not None else None
+        track = db.get(Track, track_id)
+
+        # Applies the fetched metadata to the related database records.
+        apply_stale_metadata(
+            artist=artist,
+            album=album,
+            track=track,
+            metadata=stale_metadata,
+            db=db,
+        )
 
         # Creates a listening-history entry for the played track.
         history = ListeningHistory(

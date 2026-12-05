@@ -42,36 +42,151 @@ def needs_metadata_sync(
     return datetime.now(timezone.utc) - updated_at >= refresh_interval
 
 
-# Synchronizes an artist's metadata using Last.fm.
-async def sync_artist_metadata(
-    artist: Artist,
-    db: Session,
+# Determines which related entities need metadata synchronization.
+def get_metadata_sync_status(
+    artist: Artist | None,
+    album: Album | None,
+    track: Track | None,
+) -> dict[str, bool]:
+    return {
+        "artist": bool(
+            artist
+            and needs_metadata_sync(
+                artist,
+                ARTIST_METADATA_REFRESH_INTERVAL,
+            )
+        ),
+        "album": bool(
+            album
+            and needs_metadata_sync(
+                album,
+                ALBUM_METADATA_REFRESH_INTERVAL,
+            )
+        ),
+        "track": bool(
+            track
+            and needs_metadata_sync(
+                track,
+                TRACK_METADATA_REFRESH_INTERVAL,
+            )
+        ),
+    }
+
+
+# Fetches metadata for related entities that need synchronization.
+async def fetch_stale_metadata(
+    artist_name: str,
+    album_name: str | None,
+    track_name: str,
+    status: dict[str, bool],
     client: httpx.AsyncClient | None = None,
+) -> dict:
+    metadata = {}
+
+    if status["artist"]:
+        try:
+            metadata["artist"] = await fetch_artist_metadata(artist_name, client)
+        except (httpx.HTTPError, ValueError):
+            pass
+
+    if status["album"] and album_name:
+        try:
+            metadata["album"] = await fetch_album_metadata(
+                album_name,
+                artist_name,
+                client,
+            )
+        except (httpx.HTTPError, ValueError):
+            pass
+
+    if status["track"]:
+        try:
+            metadata["track"] = await fetch_track_metadata(
+                track_name,
+                artist_name,
+                client,
+            )
+        except (httpx.HTTPError, ValueError):
+            pass
+
+    return metadata
+
+
+# Retrieves and parses artist metadata from Last.fm.
+async def fetch_artist_metadata(
+    artist_name: str,
+    client: httpx.AsyncClient | None = None,
+) -> dict:
+    info = await get_artist_info(artist_name, client)
+    top_tags = await get_artist_top_tags(artist_name, client)
+
+    return parse_artist_metadata(info, top_tags)
+
+
+# Applies fetched artist metadata to the database entity.
+def apply_artist_metadata(
+    artist: Artist,
+    metadata: dict,
+    db: Session,
 ) -> Artist:
-    # Retrieves artist information and popular tags from Last.fm.
-    info = await get_artist_info(artist.name, client)
-    top_tags = await get_artist_top_tags(artist.name, client)
-
-    # Parses the responses into normalized metadata.
-    metadata = parse_artist_metadata(info, top_tags)
-
-    # Updates metadata fields when Last.fm provides values.
     if metadata["biography"]:
         artist.biography = metadata["biography"]
 
     if metadata["image_url"]:
         artist.image_url = metadata["image_url"]
 
-    # Updates genre associations when Last.fm provides genres.
     if metadata["genres"]:
         update_entity_genres(artist, metadata["genres"], db)
 
-    # Records when the metadata was successfully synchronized.
     artist.metadata_updated_at = datetime.now(timezone.utc)
 
     db.flush()
 
     return artist
+
+
+# Synchronizes an artist's metadata using Last.fm.
+async def sync_artist_metadata(
+    artist: Artist,
+    db: Session,
+    client: httpx.AsyncClient | None = None,
+) -> Artist:
+    metadata = await fetch_artist_metadata(artist.name, client)
+    return apply_artist_metadata(artist, metadata, db)
+
+
+# Retrieves and parses album metadata from Last.fm.
+async def fetch_album_metadata(
+    album_name: str,
+    artist_name: str,
+    client: httpx.AsyncClient | None = None,
+) -> dict:
+    info = await get_album_info(album_name, artist_name, client)
+    top_tags = await get_album_top_tags(album_name, artist_name, client)
+
+    return parse_album_metadata(info, top_tags)
+
+
+# Applies fetched album metadata to the database entity.
+def apply_album_metadata(
+    album: Album,
+    metadata: dict,
+    db: Session,
+) -> Album:
+    if metadata["release_date"]:
+        album.release_date = metadata["release_date"]
+
+    if metadata["image_url"]:
+        album.image_url = metadata["image_url"]
+
+    if metadata["genres"]:
+        update_entity_genres(album, metadata["genres"], db)
+
+    album.metadata_updated_at = datetime.now(timezone.utc)
+
+    db.flush()
+
+    return album
 
 
 # Synchronizes an album's metadata using Last.fm.
@@ -80,30 +195,61 @@ async def sync_album_metadata(
     db: Session,
     client: httpx.AsyncClient | None = None,
 ) -> Album:
-    # Retrieves album information and popular tags from Last.fm.
-    info = await get_album_info(album.title, album.artist.name, client)
-    top_tags = await get_album_top_tags(album.title, album.artist.name, client)
+    metadata = await fetch_album_metadata(
+        album.title,
+        album.artist.name,
+        client,
+    )
+    return apply_album_metadata(album, metadata, db)
 
-    # Parses the responses into normalized metadata.
-    metadata = parse_album_metadata(info, top_tags)
 
-    # Updates metadata fields when Last.fm provides values.
-    if metadata["release_date"]:
-        album.release_date = metadata["release_date"]
+# Retrieves and parses track metadata from Last.fm.
+async def fetch_track_metadata(
+    track_name: str,
+    artist_name: str,
+    client: httpx.AsyncClient | None = None,
+) -> dict:
+    info = await get_track_info(track_name, artist_name, client)
+    top_tags = await get_track_top_tags(track_name, artist_name, client)
 
-    if metadata["image_url"]:
-        album.image_url = metadata["image_url"]
+    return parse_track_metadata(info, top_tags)
 
-    # Updates genre associations when Last.fm provides genres.
+
+# Applies fetched track metadata to the database entity.
+def apply_track_metadata(
+    track: Track,
+    metadata: dict,
+    db: Session,
+) -> Track:
+    if metadata["description"]:
+        track.description = metadata["description"]
+
     if metadata["genres"]:
-        update_entity_genres(album, metadata["genres"], db)
+        update_entity_genres(track, metadata["genres"], db)
 
-    # Records when the metadata was successfully synchronized.
-    album.metadata_updated_at = datetime.now(timezone.utc)
+    track.metadata_updated_at = datetime.now(timezone.utc)
 
     db.flush()
 
-    return album
+    return track
+
+
+# Applies fetched metadata to related entities.
+def apply_stale_metadata(
+    artist: Artist | None,
+    album: Album | None,
+    track: Track | None,
+    metadata: dict,
+    db: Session,
+) -> None:
+    if artist and "artist" in metadata:
+        apply_artist_metadata(artist, metadata["artist"], db)
+
+    if album and "album" in metadata:
+        apply_album_metadata(album, metadata["album"], db)
+
+    if track and "track" in metadata:
+        apply_track_metadata(track, metadata["track"], db)
 
 
 # Synchronizes a track's metadata using Last.fm.
@@ -112,27 +258,12 @@ async def sync_track_metadata(
     db: Session,
     client: httpx.AsyncClient | None = None,
 ) -> Track:
-    # Retrieves track information and popular tags from Last.fm.
-    info = await get_track_info(track.title, track.artist.name, client)
-    top_tags = await get_track_top_tags(track.title, track.artist.name, client)
-
-    # Parses the responses into normalized metadata.
-    metadata = parse_track_metadata(info, top_tags)
-
-    # Updates metadata fields when Last.fm provides values.
-    if metadata["description"]:
-        track.description = metadata["description"]
-
-    # Updates genre associations when Last.fm provides genres.
-    if metadata["genres"]:
-        update_entity_genres(track, metadata["genres"], db)
-
-    # Records when the metadata was successfully synchronized.
-    track.metadata_updated_at = datetime.now(timezone.utc)
-
-    db.flush()
-
-    return track
+    metadata = await fetch_track_metadata(
+        track.title,
+        track.artist.name,
+        client,
+    )
+    return apply_track_metadata(track, metadata, db)
 
 
 # Synchronizes missing or stale metadata for a track and its related entities.
