@@ -1,15 +1,17 @@
 # pakinggan
 
-pakinggan is a music tracking application that helps users organize their music library, track listening activity, and discover their listening preferences.
+pakinggan is a music tracking and discovery platform that helps users organize their personal music library, track listening activity, and discover their listening preferences. It also provides a space for users to curate and share their music taste through personalized public profiles, allowing others to explore their collections and discover new music.
 
-Inspired by my interest in music.
+Inspired by my interest in music, the project aims to make it easier for people to express their musical identity, share the music they love, and connect with others through music discovery.
 
 ## Features
 
 - User registration and authentication
 - Forgot-password and password-reset functionality
 - Music library management for artists, albums, and tracks
-- Dashboard with an overview of your music library
+- Listening history synchronization with Last.fm
+- Dashboard with listening statistics, including total tracks, artists, albums, listening time, and top artists
+- Recently played tracks and listening activity overview
 
 ## Tech Stack
 
@@ -18,6 +20,7 @@ Inspired by my interest in music.
 - **Database:** PostgreSQL
 - **ORM:** SQLAlchemy
 - **Migrations:** Alembic
+- **Music Integration:** Last.fm API
 
 ## Project Structure
 
@@ -46,7 +49,9 @@ cd pakinggan
 
 ### 2. Configure the Backend
 
-Create a `server/.env` file using `server/.env.example` as a template. Configure your database URL and JWT secret.
+Create a `server/.env` file using `server/.env.example` as a template.
+
+Configure the required environment variables, including your database URL, JWT secret, and Last.fm API credentials.
 
 Install dependencies:
 
@@ -62,7 +67,7 @@ Create a `client/.env` file using `client/.env.example` as a template.
 Install dependencies:
 
 ```bash
-cd client
+cd ../client
 npm install
 ```
 
