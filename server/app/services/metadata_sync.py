@@ -224,6 +224,9 @@ def apply_track_metadata(
     if metadata["description"]:
         track.description = metadata["description"]
 
+    if metadata["duration"] is not None:
+        track.duration = metadata["duration"]
+
     if metadata["genres"]:
         update_entity_genres(track, metadata["genres"], db)
 

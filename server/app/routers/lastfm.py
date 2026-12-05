@@ -272,7 +272,7 @@ async def get_now_playing(
     # Converts the Last.fm response into the application response schema.
     lastfm_track = LastFMTrack(
         name=track.get("name", ""),
-        artist=artist.get("#text", ""),
+        artist=artist.get("name") or artist.get("#text", ""),
         album=(album or {}).get("#text"),
         url=track.get("url"),
         image=images[-1].get("#text") if images else None,

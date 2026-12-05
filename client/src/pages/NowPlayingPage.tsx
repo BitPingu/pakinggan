@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { getNowPlaying } from '../api/lastfm'
-import type { LastFMTrack } from '../types/lastfm'
-import { mockTrackMetadata } from '../data/mockTrackMetadata'
-import { mockArtistMetadata } from '../data/mockArtistMetadata'
+import type { LastFMTrack, NowPlayingMetadata } from '../types/lastfm'
 import PageHeader from '../components/PageHeader/PageHeader'
 import '../styles/now-playing.css'
 
 // Displays the immersive Now Playing experience.
 function NowPlayingPage() {
   const [nowPlaying, setNowPlaying] = useState<LastFMTrack | null>(null)
+  const [metadata, setMetadata] = useState<NowPlayingMetadata | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [hasError, setHasError] = useState(false)
   const trackKey = nowPlaying ? `${nowPlaying.artist}-${nowPlaying.name}` : ''
@@ -28,6 +27,7 @@ function NowPlayingPage() {
 
         if (isMounted) {
           setNowPlaying(result.track?.nowplaying ? result.track : null)
+          setMetadata(result.track?.nowplaying ? result.metadata : null)
           setHasError(false)
         }
       } catch {
@@ -140,7 +140,7 @@ function NowPlayingPage() {
             <div className="metadata-item">
               <span className="metadata-label">Genres</span>
               <div className="metadata-genres">
-                {mockTrackMetadata.genres.map((genre) => (
+                {metadata?.track.genres.map((genre) => (
                   <span className="metadata-genre" key={genre}>
                     {genre}
                   </span>
@@ -151,9 +151,9 @@ function NowPlayingPage() {
             <div className="metadata-item">
               <span className="metadata-label">Release Date</span>
               <span className="metadata-value">
-                {mockTrackMetadata.releaseDate
+                {metadata?.album?.release_date
                   ? new Date(
-                      `${mockTrackMetadata.releaseDate}T00:00:00`,
+                      `${metadata.album.release_date}T00:00:00`,
                     ).toLocaleDateString('en-CA', {
                       year: 'numeric',
                       month: 'long',
@@ -166,27 +166,31 @@ function NowPlayingPage() {
             <div className="metadata-item">
               <span className="metadata-label">Duration</span>
               <span className="metadata-value">
-                {mockTrackMetadata.duration !== null
-                  ? `${Math.floor(mockTrackMetadata.duration / 60)}:${String(
-                      mockTrackMetadata.duration % 60,
-                    ).padStart(2, '0')}`
+                {metadata?.track.duration != null
+                  ? (() => {
+                      const totalSeconds = Math.floor(
+                        metadata.track.duration / 1000,
+                      )
+                      const minutes = Math.floor(totalSeconds / 60)
+                      const seconds = String(totalSeconds % 60).padStart(2, '0')
+
+                      return `${minutes}:${seconds}`
+                    })()
                   : 'Unknown'}
               </span>
             </div>
           </div>
           <div className="track-about">
             <h3>About</h3>
-            <p>
-              {mockTrackMetadata.description ?? 'No description available.'}
-            </p>
+            <p>{metadata?.track.description ?? 'No description available.'}</p>
           </div>
           <div className="artist-section">
             <h2>About the Artist</h2>
 
             <div className="artist-card">
-              {mockArtistMetadata.image && (
+              {metadata?.artist.image_url && (
                 <img
-                  src={mockArtistMetadata.image}
+                  src={metadata?.artist.image_url}
                   alt={`${nowPlaying.artist} portrait`}
                   className="artist-image"
                 />
@@ -196,12 +200,12 @@ function NowPlayingPage() {
                 <h3>{nowPlaying.artist}</h3>
 
                 <p>
-                  {mockArtistMetadata.biography ??
+                  {metadata?.artist.biography ??
                     'No artist biography available.'}
                 </p>
 
                 <div className="artist-genres">
-                  {mockArtistMetadata.genres.map((genre) => (
+                  {(metadata?.artist.genres ?? []).map((genre) => (
                     <span className="metadata-genre" key={genre}>
                       {genre}
                     </span>

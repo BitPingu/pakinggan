@@ -238,6 +238,7 @@ def parse_track_metadata(info: dict, top_tags: dict) -> dict:
         "description": clean_metadata_text(track.get("wiki", {}).get("summary"))
         if isinstance(track.get("wiki"), dict)
         else None,
+        "duration": int(track.get("duration") or 0) or None,
         "image_url": extract_image_url(album.get("image")),
         "genres": extract_genres(top_tags),
     }

@@ -356,6 +356,7 @@ def test_parse_track_metadata():
 
     assert metadata == {
         "description": "A song from Radiohead's OK Computer.",
+        "duration": None,
         "image_url": "mega.jpg",
         "genres": ["alternative rock", "progressive rock"],
     }
@@ -378,7 +379,12 @@ def test_parse_track_metadata():
         (
             parse_track_metadata,
             [],
-            {"description": None, "image_url": None, "genres": []},
+            {
+                "description": None,
+                "duration": None,
+                "image_url": None,
+                "genres": [],
+            },
         ),
     ],
 )

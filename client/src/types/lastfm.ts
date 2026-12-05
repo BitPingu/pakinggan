@@ -23,6 +23,7 @@ export interface LastFMRecentTracks {
 // Represents the user's currently playing Last.fm track.
 export interface LastFMNowPlaying {
   track: LastFMTrack | null
+  metadata: NowPlayingMetadata | null
 }
 
 // Represents supplementary information about a track.
@@ -40,4 +41,41 @@ export interface ArtistMetadata {
   biography: string | null
   genres: string[]
   sourceUrl: string | null
+}
+
+// Represents artist information from the database.
+export interface NowPlayingArtist {
+  id: number
+  name: string
+  biography: string | null
+  image_url: string | null
+  genres: string[]
+}
+
+// Represents album information from the database.
+export interface NowPlayingAlbum {
+  id: number
+  title: string
+  artist_id: number
+  release_date: string | null
+  image_url: string | null
+  genres: string[]
+}
+
+// Represents track information from the database.
+export interface NowPlayingTrack {
+  id: number
+  title: string
+  duration: number | null
+  artist_id: number
+  album_id: number | null
+  description: string | null
+  genres: string[]
+}
+
+// Represents supplementary database metadata for the current track.
+export interface NowPlayingMetadata {
+  artist: NowPlayingArtist
+  album: NowPlayingAlbum | null
+  track: NowPlayingTrack
 }
