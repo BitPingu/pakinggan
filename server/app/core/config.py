@@ -11,8 +11,16 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
-    # Frontend URL used when generating password-reset links.
+    # Last.fm API configuration.
+    LASTFM_API_KEY: str
+    LASTFM_SHARED_SECRET: str
+    LASTFM_ENCRYPTION_KEY: str
+
+    # Frontend URL used for password-reset links and authentication redirects.
     FRONTEND_URL: str = "http://localhost:5173"
+
+    # Backend URL used for external authentication callbacks.
+    BACKEND_URL: str = "http://localhost:8000"
 
     # Email delivery configuration.
     SMTP_HOST: str = "localhost"
