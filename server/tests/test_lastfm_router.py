@@ -6,6 +6,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.security import create_lastfm_state
 from app.models.lastfm_connection import LastFMConnection
+from app.schemas.album import AlbumResponse
+from app.schemas.artist import ArtistResponse
+from app.schemas.lastfm import LastFMTrack, NowPlayingMetadata
+from app.schemas.track import TrackResponse
 
 
 # Authenticated users are redirected to Last.fm with a state cookie.
@@ -732,10 +736,19 @@ def test_get_recent_tracks_unauthenticated(client):
 
 # Authenticated users can retrieve their currently playing Last.fm track.
 @patch(
+    "app.routers.lastfm.sync_now_playing_metadata",
+    new_callable=AsyncMock,
+)
+@patch(
     "app.routers.lastfm.get_user_now_playing",
     new_callable=AsyncMock,
 )
-def test_get_now_playing(mock_get_now_playing, client, user):
+def test_get_now_playing(
+    mock_get_now_playing,
+    mock_sync_metadata,
+    client,
+    user,
+):
     mock_get_now_playing.return_value = {
         "name": "Paranoid Android",
         "artist": {"#text": "Radiohead"},
@@ -747,6 +760,25 @@ def test_get_now_playing(mock_get_now_playing, client, user):
         ],
         "@attr": {"nowplaying": "true"},
     }
+
+    mock_sync_metadata.return_value = NowPlayingMetadata(
+        artist=ArtistResponse(
+            id=1,
+            name="Radiohead",
+        ),
+        album=AlbumResponse(
+            id=1,
+            title="OK Computer",
+            artist_id=1,
+        ),
+        track=TrackResponse(
+            id=1,
+            title="Paranoid Android",
+            duration=None,
+            artist_id=1,
+            album_id=1,
+        ),
+    )
 
     login_response = client.post(
         "/api/users/login",
@@ -773,11 +805,50 @@ def test_get_now_playing(mock_get_now_playing, client, user):
             "image": "large-image-url",
             "played_at": None,
             "nowplaying": True,
-        }
+        },
+        "metadata": {
+            "artist": {
+                "id": 1,
+                "name": "Radiohead",
+                "biography": None,
+                "image_url": None,
+                "genres": [],
+            },
+            "album": {
+                "id": 1,
+                "title": "OK Computer",
+                "artist_id": 1,
+                "release_date": None,
+                "image_url": None,
+                "genres": [],
+            },
+            "track": {
+                "id": 1,
+                "title": "Paranoid Android",
+                "duration": None,
+                "artist_id": 1,
+                "album_id": 1,
+                "description": None,
+                "genres": [],
+            },
+        },
     }
 
     mock_get_now_playing.assert_awaited_once_with(
         user_id=user["id"],
+        db=mock_get_now_playing.call_args.kwargs["db"],
+    )
+
+    mock_sync_metadata.assert_awaited_once_with(
+        metadata=LastFMTrack(
+            name="Paranoid Android",
+            artist="Radiohead",
+            album="OK Computer",
+            url="https://www.last.fm/music/Radiohead/_/Paranoid+Android",
+            image="large-image-url",
+            played_at=None,
+            nowplaying=True,
+        ),
         db=mock_get_now_playing.call_args.kwargs["db"],
     )
 
@@ -819,7 +890,10 @@ def test_get_now_playing_empty(
     )
 
     assert response.status_code == 200
-    assert response.json() == {"track": None}
+    assert response.json() == {
+        "track": None,
+        "metadata": None,
+    }
 
     mock_get_now_playing.assert_awaited_once()
 

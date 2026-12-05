@@ -23,11 +23,13 @@ from app.schemas.lastfm import (
     LastFMNowPlaying,
     LastFMRecentTracks,
     LastFMStatus,
+    LastFMTrack,
 )
 from app.services.lastfm import (
     get_user_now_playing,
     make_user_lastfm_request,
 )
+from app.services.now_playing import sync_now_playing_metadata
 
 # Defines the Last.fm API routes.
 router = APIRouter(
@@ -218,7 +220,6 @@ async def get_recent_tracks(
 @router.get(
     "/now-playing",
     response_model=LastFMNowPlaying,
-    response_model_exclude_unset=True,
 )
 async def get_now_playing(
     current_user: User = Depends(get_current_user),
@@ -269,16 +270,24 @@ async def get_now_playing(
         )
 
     # Converts the Last.fm response into the application response schema.
+    lastfm_track = LastFMTrack(
+        name=track.get("name", ""),
+        artist=artist.get("#text", ""),
+        album=(album or {}).get("#text"),
+        url=track.get("url"),
+        image=images[-1].get("#text") if images else None,
+        played_at=None,
+        nowplaying=True,
+    )
+
+    metadata = await sync_now_playing_metadata(
+        metadata=lastfm_track,
+        db=db,
+    )
+
     return LastFMNowPlaying(
-        track={
-            "name": track.get("name", ""),
-            "artist": artist.get("#text", ""),
-            "album": (album or {}).get("#text"),
-            "url": track.get("url"),
-            "image": images[-1].get("#text") if images else None,
-            "played_at": None,
-            "nowplaying": True,
-        }
+        track=lastfm_track,
+        metadata=metadata,
     )
 
 

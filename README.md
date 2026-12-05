@@ -132,10 +132,10 @@ To exit the PostgreSQL terminal:
 
 ### 8. Start the Backend
 
-From the `server/` directory:
+From the project root:
 
 ```bash
-uv run fastapi dev app/main.py
+npm run server:dev
 ```
 
 The API will be available at:
@@ -145,11 +145,10 @@ The API will be available at:
 
 ### 9. Start the Frontend
 
-Open a separate terminal:
+Open a separate terminal from the project root:
 
 ```bash
-cd client
-npm run dev
+npm run client:dev
 ```
 
 The frontend will be available at:
