@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +19,9 @@ router = APIRouter(
     prefix="/api/listening-history",
     tags=["Listening History"],
 )
+
+# Prevents overlapping listening-history sync requests.
+listening_history_sync_lock = asyncio.Lock()
 
 
 # Retrieves the authenticated user's listening history.
@@ -54,24 +59,25 @@ async def sync_user_listening_history(
     db: Session = Depends(get_db),
 ):
     try:
-        # Checks whether the user has connected a Last.fm account.
-        if not get_user_lastfm_connection(current_user.id, db):
-            raise HTTPException(
-                status_code=400,
-                detail="Last.fm account is not connected.",
+        async with listening_history_sync_lock:
+            # Checks whether the user has connected a Last.fm account.
+            if not get_user_lastfm_connection(current_user.id, db):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Last.fm account is not connected.",
+                )
+
+            # Imports recent plays from Last.fm.
+            imported_count = await sync_listening_history(
+                db,
+                current_user.id,
+                page=page,
             )
 
-        # Imports recent plays from Last.fm.
-        imported_count = await sync_listening_history(
-            db,
-            current_user.id,
-            page=page,
-        )
+            # Commits the imported listening-history entries.
+            db.commit()
 
-        # Commits the imported listening-history entries.
-        db.commit()
-
-        return {"imported": imported_count}
+            return {"imported": imported_count}
 
     except (httpx.HTTPError, ValueError):
         # Rolls back changes if the Last.fm request fails.
