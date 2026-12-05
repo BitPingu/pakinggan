@@ -140,7 +140,12 @@ function NowPlayingPage() {
             <div className="metadata-item">
               <span className="metadata-label">Genres</span>
               <div className="metadata-genres">
-                {metadata?.track.genres.map((genre) => (
+                {(metadata?.track.genres.length
+                  ? metadata.track.genres
+                  : metadata?.album?.genres.length
+                    ? metadata.album.genres
+                    : (metadata?.artist.genres ?? [])
+                ).map((genre) => (
                   <span className="metadata-genre" key={genre}>
                     {genre}
                   </span>
