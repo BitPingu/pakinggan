@@ -2,15 +2,20 @@ import asyncio
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import get_current_user
 from app.database import get_db
+from app.models.artist import Artist
 from app.models.listening_history import ListeningHistory
 from app.models.track import Track
 from app.models.user import User
-from app.schemas.listening_history import ListeningHistoryResponse
+from app.schemas.listening_history import (
+    ListeningHistoryResponse,
+    TopArtistResponse,
+)
 from app.services.lastfm import get_user_lastfm_connection
 from app.services.listening_history import sync_listening_history
 
@@ -49,6 +54,50 @@ def get_listening_history(
     )
 
     return history
+
+
+# Retrieves the user's five most-played artists.
+@router.get("/top-artists", response_model=list[TopArtistResponse])
+def get_top_artists(
+    limit: int = Query(default=5, ge=1, le=20),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    top_artists = (
+        db.query(
+            Artist.id.label("id"),
+            Artist.name.label("name"),
+            func.count(ListeningHistory.id).label("play_count"),
+        )
+        .join(Track, Track.artist_id == Artist.id)
+        .join(ListeningHistory, ListeningHistory.track_id == Track.id)
+        .filter(ListeningHistory.user_id == current_user.id)
+        .group_by(Artist.id, Artist.name)
+        .order_by(
+            func.count(ListeningHistory.id).desc(),
+            Artist.name.asc(),
+        )
+        .limit(limit)
+        .all()
+    )
+
+    return top_artists
+
+
+# Retrieves the user's total listening time in milliseconds.
+@router.get("/listening-time", response_model=int)
+def get_listening_time(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    total_duration = (
+        db.query(func.coalesce(func.sum(Track.duration), 0))
+        .join(ListeningHistory, ListeningHistory.track_id == Track.id)
+        .filter(ListeningHistory.user_id == current_user.id)
+        .scalar()
+    )
+
+    return int(total_duration)
 
 
 # Imports recent listening history from the user's Last.fm account.

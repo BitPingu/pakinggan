@@ -37,3 +37,10 @@ class ListeningHistoryResponse(BaseModel):
     track: ListeningHistoryTrack
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# Defines an artist's listening statistics.
+class TopArtistResponse(BaseModel):
+    id: int
+    name: str
+    play_count: int

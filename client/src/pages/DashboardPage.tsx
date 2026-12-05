@@ -5,9 +5,14 @@ import { Link, useLocation } from 'react-router-dom'
 import { getLastFMStatus, getNowPlaying } from '../api/lastfm'
 import {
   getListeningHistory,
+  getListeningTime,
+  getTopArtists,
   syncListeningHistory,
 } from '../api/listening-history'
-import type { ListeningHistoryEntry } from '../types/listening-history'
+import type {
+  ListeningHistoryEntry,
+  TopArtist,
+} from '../types/listening-history'
 import EmptyState from '../components/EmptyState/EmptyState'
 import PageHeader from '../components/PageHeader/PageHeader'
 import { useLibrary } from '../hooks/useLibrary'
@@ -22,6 +27,23 @@ function formatPlayedAt(timestamp: string) {
     hour: 'numeric',
     minute: '2-digit',
   })
+}
+
+// Formats a duration in milliseconds into hours and minutes.
+function formatListeningTime(milliseconds: number) {
+  const totalMinutes = Math.floor(milliseconds / 60_000)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+
+  if (hours > 0 && minutes > 0) {
+    return `${hours}h ${minutes}m`
+  }
+
+  if (hours > 0) {
+    return `${hours}h`
+  }
+
+  return `${minutes} min`
 }
 
 // Displays the dashboard and library statistics.
@@ -53,6 +75,15 @@ function DashboardPage() {
 
   // Tracks whether the recent listening history is loading.
   const [isRecentHistoryLoading, setIsRecentHistoryLoading] = useState(true)
+
+  // Stores the user's five most-played artists.
+  const [topArtists, setTopArtists] = useState<TopArtist[]>([])
+
+  // Tracks whether the top artists are loading.
+  const [isTopArtistsLoading, setIsTopArtistsLoading] = useState(true)
+
+  // Stores the user's total listening time in milliseconds.
+  const [listeningTime, setListeningTime] = useState<number | null>(null)
 
   // Fetches the user's currently playing Last.fm track.
   useEffect(() => {
@@ -102,6 +133,12 @@ function DashboardPage() {
 
                 const entries = await getListeningHistory(5)
                 setRecentHistory(entries)
+
+                const duration = await getListeningTime()
+                setListeningTime(duration)
+
+                const artists = await getTopArtists(5)
+                setTopArtists(artists)
               } catch {
                 // Keeps the currently displayed listening history.
               } finally {
@@ -170,6 +207,19 @@ function DashboardPage() {
         if (isMounted) {
           setRecentHistory([])
         }
+      }
+
+      // Fetches the user's total listening time.
+      try {
+        const duration = await getListeningTime()
+
+        if (isMounted) {
+          setListeningTime(duration)
+        }
+      } catch {
+        if (isMounted) {
+          setListeningTime(null)
+        }
       } finally {
         if (shouldRefresh) {
           isRefreshingHistory.current = false
@@ -182,6 +232,37 @@ function DashboardPage() {
     }
 
     fetchRecentHistory()
+
+    return () => {
+      isMounted = false
+    }
+  }, [location.key])
+
+  // Fetches the user's five most-played artists.
+  useEffect(() => {
+    let isMounted = true
+
+    async function fetchTopArtists() {
+      setIsTopArtistsLoading(true)
+
+      try {
+        const artists = await getTopArtists(5)
+
+        if (isMounted) {
+          setTopArtists(artists)
+        }
+      } catch {
+        if (isMounted) {
+          setTopArtists([])
+        }
+      } finally {
+        if (isMounted) {
+          setIsTopArtistsLoading(false)
+        }
+      }
+    }
+
+    fetchTopArtists()
 
     return () => {
       isMounted = false
@@ -205,7 +286,15 @@ function DashboardPage() {
       value: isLoading ? '…' : error ? '—' : albums.length.toString(),
       icon: Disc3,
     },
-    { label: 'Listening Time', value: '—', icon: Clock },
+    {
+      label: 'Listening Time',
+      value: isRecentHistoryLoading
+        ? '…'
+        : listeningTime === null
+          ? '—'
+          : formatListeningTime(listeningTime),
+      icon: Clock,
+    },
   ]
 
   return (
@@ -322,11 +411,32 @@ function DashboardPage() {
       {/* Top artists section */}
       <section className="dashboard-section">
         <h2>Top Artists</h2>
-        <EmptyState
-          icon={Users}
-          title="No listening data yet"
-          description="Your most listened-to artists will appear here once you start tracking your listening activity."
-        />
+
+        {isTopArtistsLoading ? (
+          <EmptyState message="Loading your top artists…" />
+        ) : topArtists.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No listening data yet"
+            description="Your most listened-to artists will appear here once you start tracking your listening activity."
+          />
+        ) : (
+          <div className="history-list">
+            {topArtists.map((artist, index) => (
+              <div className="history-entry" key={artist.id}>
+                <div className="history-entry-info">
+                  <h3>
+                    {index + 1}. {artist.name}
+                  </h3>
+                  <p>
+                    {artist.play_count}{' '}
+                    {artist.play_count === 1 ? 'play' : 'plays'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </>
   )

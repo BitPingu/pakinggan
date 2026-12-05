@@ -1,5 +1,8 @@
 import { apiRequest } from './request'
-import type { ListeningHistoryEntry } from '../types/listening-history'
+import type {
+  ListeningHistoryEntry,
+  TopArtist,
+} from '../types/listening-history'
 
 // Fetches a paginated list of the user's listening history.
 export async function getListeningHistory(
@@ -10,6 +13,21 @@ export async function getListeningHistory(
     `/api/listening-history/?limit=${limit}&offset=${offset}`,
     { auth: true },
   )
+}
+
+// Fetches the user's most-played artists.
+export async function getTopArtists(limit: number = 5): Promise<TopArtist[]> {
+  return apiRequest<TopArtist[]>(
+    `/api/listening-history/top-artists?limit=${limit}`,
+    { auth: true },
+  )
+}
+
+// Fetches the user's total listening time in milliseconds.
+export async function getListeningTime(): Promise<number> {
+  return apiRequest<number>('/api/listening-history/listening-time', {
+    auth: true,
+  })
 }
 
 // Syncs a page of the user's listening history with Last.fm.

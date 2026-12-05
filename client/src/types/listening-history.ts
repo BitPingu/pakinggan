@@ -25,3 +25,10 @@ export interface ListeningHistoryEntry {
   played_at: string
   track: ListeningHistoryTrack
 }
+
+// Represents an artist's listening statistics.
+export interface TopArtist {
+  id: number
+  name: string
+  play_count: number
+}
