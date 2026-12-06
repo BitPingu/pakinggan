@@ -47,6 +47,29 @@ def hash_password_reset_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+# Generates a secure refresh token and its SHA-256 hash.
+def create_refresh_token() -> tuple[str, str]:
+    token = secrets.token_urlsafe(64)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+    return token, token_hash
+
+
+# Hashes a submitted refresh token for database comparison.
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+# Calculates the inactivity and absolute expiration times for a session.
+def get_refresh_session_expirations() -> tuple[datetime, datetime]:
+    now = datetime.now(timezone.utc)
+
+    expires_at = now + timedelta(days=settings.REFRESH_SESSION_INACTIVITY_DAYS)
+    absolute_expires_at = now + timedelta(days=settings.REFRESH_SESSION_ABSOLUTE_DAYS)
+
+    return expires_at, absolute_expires_at
+
+
 # Creates a signed JWT containing the user's ID, token version, and expiration.
 def create_access_token(subject: str, token_version: int) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(

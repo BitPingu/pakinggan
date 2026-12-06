@@ -14,5 +14,6 @@ from app.models.lastfm_connection import LastFMConnection as LastFMConnection
 from app.models.listening_history import (
     ListeningHistory as ListeningHistory,
 )
+from app.models.refresh_session import RefreshSession as RefreshSession
 from app.models.track import Track as Track
 from app.models.user import User as User

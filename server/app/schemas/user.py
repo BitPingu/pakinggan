@@ -67,7 +67,18 @@ class UsernameChangeRequest(BaseModel):
 # Defines the response returned after successful authentication.
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
+
+
+# Validates the refresh token submitted when renewing an access token.
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=255)
+
+
+# Identifies the refresh session associated with genuine user activity.
+class ActivityRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=255)
 
 
 # Validates the email submitted when requesting a password reset.

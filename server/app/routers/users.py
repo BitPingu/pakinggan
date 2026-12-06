@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -9,21 +9,27 @@ from app.core.email import send_password_reset_email
 from app.core.security import (
     create_access_token,
     create_password_reset_token,
+    create_refresh_token,
     get_current_user,
     get_password_reset_expiration,
+    get_refresh_session_expirations,
     hash_password,
     hash_password_reset_token,
+    hash_refresh_token,
     verify_password,
 )
 from app.database import get_db
+from app.models.refresh_session import RefreshSession
 from app.models.user import User
 from app.schemas.user import (
     AccountDeletionRequest,
+    ActivityRequest,
     EmailChangeRequest,
     ForgotPasswordRequest,
     PasswordChangeRequest,
     PasswordResetRequest,
     PasswordResetResponse,
+    RefreshRequest,
     TokenResponse,
     UserCreate,
     UserLogin,
@@ -35,6 +41,17 @@ from app.schemas.user import (
 router = APIRouter(prefix="/api/users", tags=["Users"])
 
 logger = logging.getLogger(__name__)
+
+
+# Revokes all active refresh sessions belonging to a user.
+def revoke_user_sessions(db: Session, user_id: int) -> None:
+    db.query(RefreshSession).filter(
+        RefreshSession.user_id == user_id,
+        RefreshSession.revoked_at.is_(None),
+    ).update(
+        {RefreshSession.revoked_at: datetime.now(timezone.utc)},
+        synchronize_session=False,
+    )
 
 
 # Registers a new user account.
@@ -71,7 +88,7 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
     return db_user
 
 
-# Authenticates a user and returns an access token.
+# Authenticates a user and creates an access token and refresh session.
 @router.post("/login", response_model=TokenResponse)
 def login(user: UserLogin, db: Session = Depends(get_db)):
     db_user = db.query(User).filter(User.username == user.username).first()
@@ -84,16 +101,115 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Generates a JWT containing the user's database ID.
+    # Generates the access and refresh tokens.
     access_token = create_access_token(
         subject=str(db_user.id),
         token_version=db_user.token_version,
     )
+    refresh_token, refresh_token_hash = create_refresh_token()
+
+    # Creates a refresh session with inactivity and absolute expiration times.
+    expires_at, absolute_expires_at = get_refresh_session_expirations()
+
+    refresh_session = RefreshSession(
+        user_id=db_user.id,
+        token_hash=refresh_token_hash,
+        last_activity_at=datetime.now(timezone.utc),
+        expires_at=expires_at,
+        absolute_expires_at=absolute_expires_at,
+    )
+
+    db.add(refresh_session)
+    db.commit()
 
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
     }
+
+
+# Renews an access token and rotates the refresh token.
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_session(
+    request: RefreshRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hash_refresh_token(request.refresh_token)
+
+    session = (
+        db.query(RefreshSession).filter(RefreshSession.token_hash == token_hash).first()
+    )
+
+    # Rejects unknown or revoked sessions.
+    if session is None or session.revoked_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    # Handles timestamps returned without timezone information by SQLite.
+    expires_at = session.expires_at
+    absolute_expires_at = session.absolute_expires_at
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if absolute_expires_at.tzinfo is None:
+        absolute_expires_at = absolute_expires_at.replace(tzinfo=timezone.utc)
+
+    # Rejects sessions that have exceeded either expiration limit.
+    if expires_at <= now or absolute_expires_at <= now:
+        session.revoked_at = now
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    db_user = db.query(User).filter(User.id == session.user_id).first()
+
+    if db_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    # Generates a new access token and rotates the refresh token.
+    access_token = create_access_token(
+        subject=str(db_user.id),
+        token_version=db_user.token_version,
+    )
+    refresh_token, new_token_hash = create_refresh_token()
+
+    session.token_hash = new_token_hash
+    db.commit()
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+    }
+
+
+# Logs out the current session by revoking its refresh token.
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: RefreshRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hash_refresh_token(request.refresh_token)
+
+    session = (
+        db.query(RefreshSession).filter(RefreshSession.token_hash == token_hash).first()
+    )
+
+    if session is not None and session.revoked_at is None:
+        session.revoked_at = datetime.now(timezone.utc)
+        db.commit()
 
 
 # Sends a password-reset link without revealing whether an account exists.
@@ -170,6 +286,8 @@ def reset_password(
     db_user.password_reset_expires_at = None
     db_user.token_version += 1
 
+    revoke_user_sessions(db, db_user.id)
+
     db.commit()
 
     return {"message": "Your password has been reset successfully."}
@@ -179,6 +297,61 @@ def reset_password(
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+# Extends the current session after genuine user activity.
+@router.post("/me/activity", status_code=status.HTTP_204_NO_CONTENT)
+def record_activity(
+    request: ActivityRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    token_hash = hash_refresh_token(request.refresh_token)
+
+    session = (
+        db.query(RefreshSession)
+        .filter(
+            RefreshSession.token_hash == token_hash,
+            RefreshSession.user_id == current_user.id,
+        )
+        .first()
+    )
+
+    if session is None or session.revoked_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    expires_at = session.expires_at
+    absolute_expires_at = session.absolute_expires_at
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if absolute_expires_at.tzinfo is None:
+        absolute_expires_at = absolute_expires_at.replace(tzinfo=timezone.utc)
+
+    # Prevents activity from reviving an expired session.
+    if expires_at <= now or absolute_expires_at <= now:
+        session.revoked_at = now
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    # Extends inactivity expiration without exceeding absolute expiration.
+    session.last_activity_at = now
+    session.expires_at = min(
+        now + timedelta(days=settings.REFRESH_SESSION_INACTIVITY_DAYS),
+        absolute_expires_at,
+    )
+
+    db.commit()
 
 
 # Deletes the authenticated user's account after verifying their password.
@@ -226,6 +399,8 @@ def change_password(
     current_user.password_reset_token_hash = None
     current_user.password_reset_expires_at = None
     current_user.token_version += 1
+
+    revoke_user_sessions(db, current_user.id)
 
     db.commit()
 
