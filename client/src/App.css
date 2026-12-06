@@ -4,3 +4,22 @@
 @import './styles/settings.css';
 @import './styles/listening-history.css';
 @import './styles/now-playing.css';
+
+/* Displays a warning when the session is close to expiring. */
+.session-expiry-notice {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: calc(100% - 32px);
+  max-width: 600px;
+  padding: 12px 20px;
+  border: 1px solid #d6b36a;
+  border-radius: 8px;
+  background-color: #fff8e8;
+  color: #76551f;
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+}

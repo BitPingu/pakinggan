@@ -5,6 +5,7 @@ import type { User } from '../types/user'
 export interface AuthContextType {
   user: User | null // Currently authenticated user's profile.
   token: string | null // Access token used for authenticated API requests.
+  inactivityExpiresAt: string | null // Timestamp when the current session expires from inactivity.
   isLoading: boolean // Indicates whether the initial session restoration is in progress.
   restoreError: boolean // Indicates whether session restoration failed because of a temporary error.
   retrySessionRestore: () => void // Retries restoring the user's session after a temporary failure.

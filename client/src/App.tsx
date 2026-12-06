@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import LibraryProvider from './context/LibraryContext'
 import AppLayout from './components/AppLayout/AppLayout'
@@ -15,6 +16,62 @@ import SettingsPage from './pages/SettingsPage'
 import ListeningHistoryPage from './pages/ListeningHistoryPage'
 import NowPlayingPage from './pages/NowPlayingPage'
 import './App.css'
+
+// Warns the user when their session is close to expiring from inactivity.
+function SessionExpiryNotice() {
+  const { user, inactivityExpiresAt, logout } = useAuth()
+
+  // Tracks the current time so the countdown updates every second.
+  const [now, setNow] = useState<number | null>(null)
+
+  // Updates the countdown while an inactivity expiration is active.
+  useEffect(() => {
+    if (!user || !inactivityExpiresAt) return
+
+    // Updates the countdown every second.
+    const intervalId = setInterval(() => {
+      setNow(Date.now())
+    }, 1000)
+
+    return () => clearInterval(intervalId)
+  }, [user, inactivityExpiresAt])
+
+  // Calculates the remaining time before the session expires.
+  const remainingMs =
+    inactivityExpiresAt && now !== null
+      ? Date.parse(inactivityExpiresAt) - now
+      : null
+
+  // Logs the user out when the inactivity expiration is reached.
+  useEffect(() => {
+    if (user && remainingMs !== null && remainingMs <= 0) {
+      logout()
+    }
+  }, [user, remainingMs, logout])
+
+  // Shows the warning only during the final five minutes.
+  if (
+    !user ||
+    remainingMs === null ||
+    remainingMs <= 0 ||
+    remainingMs > 5 * 60 * 1000
+  ) {
+    return null
+  }
+
+  // Formats the remaining time as minutes and seconds.
+  const totalSeconds = Math.ceil(remainingMs / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  const countdown = `${minutes}:${String(seconds).padStart(2, '0')}`
+
+  return (
+    <div className="session-expiry-notice" role="status" aria-live="polite">
+      Your session will expire in {countdown} due to inactivity. Interact with
+      the application to stay signed in.
+    </div>
+  )
+}
 
 // Protects application pages from unauthenticated access.
 function ProtectedLayout() {
@@ -55,42 +112,45 @@ function App() {
   }
 
   return (
-    <Routes>
-      {/* Authentication pages */}
-      <Route
-        path="/login"
-        element={user ? <Navigate to="/" replace /> : <LoginPage />}
-      />
-      <Route
-        path="/register"
-        element={user ? <Navigate to="/" replace /> : <RegisterPage />}
-      />
-      <Route
-        path="/forgot-password"
-        element={user ? <Navigate to="/" replace /> : <ForgotPasswordPage />}
-      />
-      <Route
-        path="/reset-password"
-        element={user ? <Navigate to="/" replace /> : <ResetPasswordPage />}
-      />
+    <>
+      <SessionExpiryNotice />
+      <Routes>
+        {/* Authentication pages */}
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/" replace /> : <LoginPage />}
+        />
+        <Route
+          path="/register"
+          element={user ? <Navigate to="/" replace /> : <RegisterPage />}
+        />
+        <Route
+          path="/forgot-password"
+          element={user ? <Navigate to="/" replace /> : <ForgotPasswordPage />}
+        />
+        <Route
+          path="/reset-password"
+          element={user ? <Navigate to="/" replace /> : <ResetPasswordPage />}
+        />
 
-      {/* Protected application pages */}
-      <Route element={<ProtectedLayout />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/artists" element={<ArtistsPage />} />
-        <Route path="/albums" element={<AlbumsPage />} />
-        <Route path="/tracks" element={<TracksPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/history" element={<ListeningHistoryPage />} />
-        <Route path="/now-playing" element={<NowPlayingPage />} />
-      </Route>
+        {/* Protected application pages */}
+        <Route element={<ProtectedLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/artists" element={<ArtistsPage />} />
+          <Route path="/albums" element={<AlbumsPage />} />
+          <Route path="/tracks" element={<TracksPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/history" element={<ListeningHistoryPage />} />
+          <Route path="/now-playing" element={<NowPlayingPage />} />
+        </Route>
 
-      {/* Redirect unknown URLs */}
-      <Route
-        path="*"
-        element={<Navigate to={user ? '/' : '/login'} replace />}
-      />
-    </Routes>
+        {/* Redirect unknown URLs */}
+        <Route
+          path="*"
+          element={<Navigate to={user ? '/' : '/login'} replace />}
+        />
+      </Routes>
+    </>
   )
 }
 

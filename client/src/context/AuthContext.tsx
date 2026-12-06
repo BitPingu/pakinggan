@@ -1,18 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  changeEmail as changeEmailRequest,
+  changePassword as changePasswordRequest,
+  changeUsername as changeUsernameRequest,
   deleteAccount as deleteAccountRequest,
   getCurrentUser,
   loginUser,
-  registerUser,
-  changePassword as changePasswordRequest,
-  changeEmail as changeEmailRequest,
-  changeUsername as changeUsernameRequest,
-  refreshSession,
   logoutUser,
+  recordActivity,
+  refreshSession,
+  registerUser,
 } from '../api/auth'
 import type { User } from '../types/user'
 import { ApiError } from '../api/request'
-import { setAccessToken, setAccessTokenRefresher } from '../api/token'
+import {
+  setAccessToken,
+  setAccessTokenRefresher,
+  refreshAccessToken,
+} from '../api/token'
 import { AuthContext } from './auth-context'
 
 // Shares an in-progress refresh request between component effect executions.
@@ -33,7 +38,14 @@ function restoreRefreshSession(refreshToken: string) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   // Stores the authenticated user's profile and access token.
   const [user, setUser] = useState<User | null>(null)
+
+  // Stores the access token used for authenticated API requests.
   const [token, setToken] = useState<string | null>(null)
+
+  // Tracks when the current session expires due to inactivity.
+  const [inactivityExpiresAt, setInactivityExpiresAt] = useState<string | null>(
+    null,
+  )
 
   // Tracks whether the initial session restoration is complete.
   const [isLoading, setIsLoading] = useState(true)
@@ -43,6 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Tracks manual attempts to restore the user's session.
   const [restoreAttempt, setRestoreAttempt] = useState(0)
+
+  // Tracks when the last activity update was sent to the backend.
+  const lastActivitySentAt = useRef(0)
+
+  // Prevents overlapping activity updates.
+  const activityRequestInProgress = useRef(false)
 
   // Restores the user's session using the stored refresh token.
   useEffect(() => {
@@ -70,6 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           tokenResponse.absolute_expires_at,
         )
 
+        // Updates the inactivity expiration timestamp in React state.
+        setInactivityExpiresAt(tokenResponse.expires_at)
+
         // Keeps the access token in memory only.
         setAccessToken(tokenResponse.access_token)
         setToken(tokenResponse.access_token)
@@ -92,6 +113,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setAccessToken(null)
           setToken(null)
           setUser(null)
+
+          // Clears the inactivity expiration timestamp.
+          setInactivityExpiresAt(null)
         } else {
           // Keeps the session available for retry after temporary failures.
           setRestoreError(true)
@@ -148,6 +172,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setAccessToken(null)
           setToken(null)
           setUser(null)
+
+          // Clears the inactivity expiration timestamp.
+          setInactivityExpiresAt(null)
         }
 
         throw error
@@ -157,6 +184,93 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Removes the callback when the authentication provider unmounts.
     return () => setAccessTokenRefresher(null)
   }, [])
+
+  // Renews the access token shortly before it expires.
+  useEffect(() => {
+    if (!token) return
+
+    let timeoutId: ReturnType<typeof setTimeout>
+
+    // Schedules a refresh, retrying after temporary failures.
+    function scheduleRefresh(delay: number) {
+      timeoutId = setTimeout(async () => {
+        try {
+          await refreshAccessToken()
+        } catch {
+          // Retries after a temporary backend or network failure.
+          scheduleRefresh(60_000)
+        }
+      }, delay)
+    }
+
+    // Refreshes one minute before the 15-minute access token expires.
+    scheduleRefresh(14 * 60 * 1000)
+
+    // Clears the timer when the token changes or the provider unmounts.
+    return () => clearTimeout(timeoutId)
+  }, [token])
+
+  // Tracks genuine user interactions and periodically reports activity.
+  useEffect(() => {
+    if (!user || !token) return
+
+    // Captures the authenticated access token for the activity handler.
+    const accessToken = token
+
+    let active = true
+
+    // Reports activity no more than once per minute.
+    async function handleUserActivity() {
+      const now = Date.now()
+
+      if (
+        activityRequestInProgress.current ||
+        now - lastActivitySentAt.current < 60_000
+      ) {
+        return
+      }
+
+      const refreshToken = sessionStorage.getItem('refresh_token')
+
+      if (!refreshToken) return
+
+      // Records the request time to throttle repeated interactions.
+      lastActivitySentAt.current = now
+      activityRequestInProgress.current = true
+
+      try {
+        // Reports genuine activity without relying on background requests.
+        const activity = await recordActivity(accessToken, refreshToken)
+
+        if (active) {
+          // Stores the updated inactivity and absolute expiration times.
+          sessionStorage.setItem('expires_at', activity.expires_at)
+          sessionStorage.setItem(
+            'absolute_expires_at',
+            activity.absolute_expires_at,
+          )
+
+          // Updates the inactivity expiration timestamp in React state.
+          setInactivityExpiresAt(activity.expires_at)
+        }
+      } catch {
+        // Leaves the existing session expiration unchanged on failure.
+      } finally {
+        activityRequestInProgress.current = false
+      }
+    }
+
+    // Listens for meaningful mouse, touch, and keyboard interactions.
+    window.addEventListener('pointerdown', handleUserActivity)
+    window.addEventListener('keydown', handleUserActivity)
+
+    // Removes event listeners when authentication state changes.
+    return () => {
+      active = false
+      window.removeEventListener('pointerdown', handleUserActivity)
+      window.removeEventListener('keydown', handleUserActivity)
+    }
+  }, [user, token])
 
   // Retries session restoration after a temporary failure.
   function retrySessionRestore() {
@@ -177,6 +291,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'absolute_expires_at',
       tokenResponse.absolute_expires_at,
     )
+
+    // Initializes the inactivity expiration timestamp for the new session.
+    setInactivityExpiresAt(tokenResponse.expires_at)
 
     setAccessToken(accessToken)
     setToken(accessToken)
@@ -249,6 +366,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null)
     setToken(null)
     setUser(null)
+
+    // Clears the inactivity expiration timestamp.
+    setInactivityExpiresAt(null)
   }
 
   return (
@@ -256,6 +376,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         token,
+        inactivityExpiresAt,
         isLoading,
         restoreError,
         retrySessionRestore,
