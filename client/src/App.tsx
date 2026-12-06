@@ -35,10 +35,23 @@ function ProtectedLayout() {
 
 // Defines the application's routes and page components.
 function App() {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, restoreError, retrySessionRestore } = useAuth()
 
   if (isLoading) {
     return <EmptyState message="Loading..." />
+  }
+
+  if (restoreError) {
+    return (
+      <div className="empty-state">
+        <h3>Unable to restore your session</h3>
+        <p>
+          The server may be temporarily unavailable. Check your connection and
+          try again.
+        </p>
+        <button onClick={retrySessionRestore}>Try Again</button>
+      </div>
+    )
   }
 
   return (

@@ -7,10 +7,27 @@ import {
   changePassword as changePasswordRequest,
   changeEmail as changeEmailRequest,
   changeUsername as changeUsernameRequest,
+  refreshSession,
+  logoutUser,
 } from '../api/auth'
 import type { User } from '../types/user'
 import { ApiError } from '../api/request'
+import { setAccessToken, setAccessTokenRefresher } from '../api/token'
 import { AuthContext } from './auth-context'
+
+// Shares an in-progress refresh request between component effect executions.
+let sessionRestorePromise: ReturnType<typeof refreshSession> | null = null
+
+// Prevents simultaneous requests from rotating the same refresh token.
+function restoreRefreshSession(refreshToken: string) {
+  if (!sessionRestorePromise) {
+    sessionRestorePromise = refreshSession(refreshToken).finally(() => {
+      sessionRestorePromise = null
+    })
+  }
+
+  return sessionRestorePromise
+}
 
 // Provides authentication state and functions to the application.
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -21,38 +38,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Tracks whether the initial session restoration is complete.
   const [isLoading, setIsLoading] = useState(true)
 
-  // Restores the user's session when the application loads.
+  // Indicates that session restoration failed because of a temporary error.
+  const [restoreError, setRestoreError] = useState(false)
+
+  // Tracks manual attempts to restore the user's session.
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+
+  // Restores the user's session using the stored refresh token.
   useEffect(() => {
-    // Prevents state updates if the component unmounts before the request finishes.
     let cancelled = false
 
     async function restoreSession() {
-      const storedToken = sessionStorage.getItem('access_token')
+      const refreshToken = sessionStorage.getItem('refresh_token')
 
-      // No stored token means there is no session to restore.
-      if (!storedToken) {
+      if (!refreshToken) {
         setIsLoading(false)
         return
       }
 
       try {
-        // Validates the stored token and retrieves the user's profile.
-        const currentUser = await getCurrentUser(storedToken)
+        // Renews the access token without extending the inactivity period.
+        const tokenResponse = await restoreRefreshSession(refreshToken)
+
+        if (cancelled) return
+
+        // Stores the rotated refresh token and expiration timestamps.
+        sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
+        sessionStorage.setItem('expires_at', tokenResponse.expires_at)
+        sessionStorage.setItem(
+          'absolute_expires_at',
+          tokenResponse.absolute_expires_at,
+        )
+
+        // Keeps the access token in memory only.
+        setAccessToken(tokenResponse.access_token)
+        setToken(tokenResponse.access_token)
+
+        // Retrieves the authenticated user's profile.
+        const currentUser = await getCurrentUser(tokenResponse.access_token)
 
         if (!cancelled) {
-          setToken(storedToken)
           setUser(currentUser)
         }
       } catch (error) {
-        // Removes the stored token only if the backend rejects the session.
+        // Clears the session only when the backend rejects its refresh token.
         if (
           error instanceof ApiError &&
           (error.status === 401 || error.status === 403)
         ) {
-          sessionStorage.removeItem('access_token')
+          sessionStorage.removeItem('refresh_token')
+          sessionStorage.removeItem('expires_at')
+          sessionStorage.removeItem('absolute_expires_at')
+          setAccessToken(null)
+          setToken(null)
+          setUser(null)
+        } else {
+          // Keeps the session available for retry after temporary failures.
+          setRestoreError(true)
         }
       } finally {
-        // Finishes loading after the session restoration attempt.
         if (!cancelled) {
           setIsLoading(false)
         }
@@ -64,15 +108,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
+  }, [restoreAttempt])
+
+  // Registers the callback used to renew expired access tokens.
+  useEffect(() => {
+    setAccessTokenRefresher(async () => {
+      const refreshToken = sessionStorage.getItem('refresh_token')
+
+      if (!refreshToken) {
+        return null
+      }
+
+      try {
+        // Renews the access token and rotates the refresh token.
+        const tokenResponse = await restoreRefreshSession(refreshToken)
+
+        // Stores the rotated refresh token and expiration timestamps.
+        sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
+        sessionStorage.setItem('expires_at', tokenResponse.expires_at)
+        sessionStorage.setItem(
+          'absolute_expires_at',
+          tokenResponse.absolute_expires_at,
+        )
+
+        // Updates the access token in memory.
+        setAccessToken(tokenResponse.access_token)
+        setToken(tokenResponse.access_token)
+
+        return tokenResponse.access_token
+      } catch (error) {
+        // Clears the session if the backend rejects the refresh token.
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          sessionStorage.removeItem('refresh_token')
+          sessionStorage.removeItem('expires_at')
+          sessionStorage.removeItem('absolute_expires_at')
+          setAccessToken(null)
+          setToken(null)
+          setUser(null)
+        }
+
+        throw error
+      }
+    })
+
+    // Removes the callback when the authentication provider unmounts.
+    return () => setAccessTokenRefresher(null)
   }, [])
 
-  // Authenticates the user, retrieves their profile, and stores their session.
+  // Retries session restoration after a temporary failure.
+  function retrySessionRestore() {
+    setRestoreError(false)
+    setIsLoading(true)
+    setRestoreAttempt((attempt) => attempt + 1)
+  }
+
+  // Authenticates the user and stores the refresh session.
   async function login(username: string, password: string) {
     const tokenResponse = await loginUser(username, password)
     const accessToken = tokenResponse.access_token
     const currentUser = await getCurrentUser(accessToken)
 
-    sessionStorage.setItem('access_token', accessToken)
+    sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
+    sessionStorage.setItem('expires_at', tokenResponse.expires_at)
+    sessionStorage.setItem(
+      'absolute_expires_at',
+      tokenResponse.absolute_expires_at,
+    )
+
+    setAccessToken(accessToken)
     setToken(accessToken)
     setUser(currentUser)
   }
@@ -126,9 +232,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(currentUser)
   }
 
-  // Logs out the user and clears their stored session and authentication state.
+  // Revokes the current session and clears local authentication state.
   function logout() {
-    sessionStorage.removeItem('access_token')
+    const refreshToken = sessionStorage.getItem('refresh_token')
+
+    if (refreshToken) {
+      logoutUser(refreshToken).catch(() => {
+        // Local logout still proceeds if the backend is unavailable.
+      })
+    }
+
+    sessionStorage.removeItem('refresh_token')
+    sessionStorage.removeItem('expires_at')
+    sessionStorage.removeItem('absolute_expires_at')
+
+    setAccessToken(null)
     setToken(null)
     setUser(null)
   }
@@ -139,6 +257,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         token,
         isLoading,
+        restoreError,
+        retrySessionRestore,
         login,
         register,
         changePassword,

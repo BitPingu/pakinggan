@@ -24,6 +24,7 @@ from app.models.user import User
 from app.schemas.user import (
     AccountDeletionRequest,
     ActivityRequest,
+    ActivityResponse,
     EmailChangeRequest,
     ForgotPasswordRequest,
     PasswordChangeRequest,
@@ -125,6 +126,8 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
+        "expires_at": expires_at,
+        "absolute_expires_at": absolute_expires_at,
         "token_type": "bearer",
     }
 
@@ -191,6 +194,8 @@ def refresh_session(
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
+        "expires_at": expires_at,
+        "absolute_expires_at": absolute_expires_at,
         "token_type": "bearer",
     }
 
@@ -300,7 +305,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 
 # Extends the current session after genuine user activity.
-@router.post("/me/activity", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/activity", response_model=ActivityResponse)
 def record_activity(
     request: ActivityRequest,
     current_user: User = Depends(get_current_user),
@@ -352,6 +357,11 @@ def record_activity(
     )
 
     db.commit()
+
+    return {
+        "expires_at": session.expires_at,
+        "absolute_expires_at": absolute_expires_at,
+    }
 
 
 # Deletes the authenticated user's account after verifying their password.

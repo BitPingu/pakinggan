@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -68,6 +70,8 @@ class UsernameChangeRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
+    expires_at: datetime
+    absolute_expires_at: datetime
     token_type: str = "bearer"
 
 
@@ -79,6 +83,12 @@ class RefreshRequest(BaseModel):
 # Identifies the refresh session associated with genuine user activity.
 class ActivityRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=255)
+
+
+# Returns updated expiration times after genuine user activity.
+class ActivityResponse(BaseModel):
+    expires_at: datetime
+    absolute_expires_at: datetime
 
 
 # Validates the email submitted when requesting a password reset.

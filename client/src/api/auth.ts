@@ -1,5 +1,5 @@
 import { apiRequest } from './request'
-import type { TokenResponse, User } from '../types/user'
+import type { ActivityResponse, TokenResponse, User } from '../types/user'
 
 interface PasswordResetResponse {
   message: string
@@ -25,6 +25,36 @@ export async function loginUser(
   return apiRequest<TokenResponse>('/api/users/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
+  })
+}
+
+// Renews the access token using the current refresh token.
+export async function refreshSession(
+  refreshToken: string,
+): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/users/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  })
+}
+
+// Revokes the current refresh session when logging out.
+export async function logoutUser(refreshToken: string): Promise<void> {
+  return apiRequest<void>('/api/users/logout', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  })
+}
+
+// Extends the inactivity expiration after genuine user activity.
+export async function recordActivity(
+  accessToken: string,
+  refreshToken: string,
+): Promise<ActivityResponse> {
+  return apiRequest<ActivityResponse>('/api/users/me/activity', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+    token: accessToken,
   })
 }
 

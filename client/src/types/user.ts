@@ -5,8 +5,17 @@ export interface User {
   email: string
 }
 
-// Represents the access token returned after login.
+// Represents the tokens and expiration times returned after authentication.
 export interface TokenResponse {
   access_token: string
+  refresh_token: string
+  expires_at: string
+  absolute_expires_at: string
   token_type: string
+}
+
+// Represents the updated expiration times after genuine user activity.
+export interface ActivityResponse {
+  expires_at: string
+  absolute_expires_at: string
 }

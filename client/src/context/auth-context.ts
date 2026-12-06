@@ -6,6 +6,8 @@ export interface AuthContextType {
   user: User | null // Currently authenticated user's profile.
   token: string | null // Access token used for authenticated API requests.
   isLoading: boolean // Indicates whether the initial session restoration is in progress.
+  restoreError: boolean // Indicates whether session restoration failed because of a temporary error.
+  retrySessionRestore: () => void // Retries restoring the user's session after a temporary failure.
   login: (username: string, password: string) => Promise<void> // Authenticates the user.
   register: (username: string, email: string, password: string) => Promise<void> // Registers a new user.
   deleteAccount: (password: string) => Promise<void> // Deletes the account and clears the session.
