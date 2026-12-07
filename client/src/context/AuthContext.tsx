@@ -13,10 +13,12 @@ import {
 import type { User } from '../types/user'
 import { ApiError } from '../api/request'
 import {
+  getAccessToken,
   setAccessToken,
   setAccessTokenRefresher,
   refreshAccessToken,
   isAccessTokenExpiring,
+  withSessionOperation,
 } from '../api/token'
 import { restoreRefreshSession } from '../api/session'
 import { AuthContext } from './auth-context'
@@ -52,6 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Invalidates refresh requests started before logout or a new login.
   const authGeneration = useRef(0)
 
+  // Identifies the authentication generation being logged out.
+  const logoutGeneration = useRef<number | null>(null)
+
+  // Stores a rotated refresh token that must be revoked during logout.
+  const logoutRefreshToken = useRef<string | null>(null)
+
   // Restores the user's session using the stored refresh token.
   useEffect(() => {
     let cancelled = false
@@ -68,8 +76,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let tokenResponse
 
       try {
-        // Renews the access token without extending the inactivity period.
-        tokenResponse = await restoreRefreshSession(refreshToken)
+        // Waits for previous session operations before restoring the session.
+        tokenResponse = await withSessionOperation(async () => {
+          // Skips restoration if the authentication session has changed.
+          if (generation !== authGeneration.current) return null
+
+          // Reads the latest refresh token after previous operations finish.
+          const currentRefreshToken = sessionStorage.getItem('refresh_token')
+
+          if (!currentRefreshToken) return null
+
+          // Renews the access token without extending the inactivity period.
+          const tokenResponse = await restoreRefreshSession(currentRefreshToken)
+
+          // Preserves the rotated token when an older restoration finishes during logout.
+          if (generation !== authGeneration.current) {
+            if (generation === logoutGeneration.current) {
+              logoutRefreshToken.current = tokenResponse.refresh_token
+            }
+
+            return null
+          }
+
+          return tokenResponse
+        })
       } catch (error) {
         if (cancelled || generation !== authGeneration.current) return
 
@@ -94,6 +124,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsLoading(false)
         }
 
+        return
+      }
+
+      // Stops restoration if the refresh token is no longer available.
+      if (!tokenResponse) {
+        if (!cancelled) setIsLoading(false)
         return
       }
 
@@ -151,11 +187,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        // Renews the access token and rotates the refresh token.
-        const tokenResponse = await restoreRefreshSession(refreshToken)
+        const currentRefreshToken = sessionStorage.getItem('refresh_token')
 
-        // Ignores refresh results from an outdated authentication session.
+        if (!currentRefreshToken) return null
+
+        const tokenResponse = await restoreRefreshSession(currentRefreshToken)
+
+        if (!tokenResponse) return null
+
+        // Preserves the rotated token when an older refresh finishes during logout.
         if (generation !== authGeneration.current) {
+          if (generation === logoutGeneration.current) {
+            logoutRefreshToken.current = tokenResponse.refresh_token
+          }
+
           return null
         }
 
@@ -254,9 +299,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !token) return
 
-    // Captures the authenticated access token for the activity handler.
-    const accessToken = token
-
     let active = true
 
     // Reports activity no more than once per minute.
@@ -270,28 +312,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      const refreshToken = sessionStorage.getItem('refresh_token')
-
-      if (!refreshToken) return
-
       // Records the request time to throttle repeated interactions.
       lastActivitySentAt.current = now
       activityRequestInProgress.current = true
 
       try {
-        // Reports genuine activity without relying on background requests.
-        const activity = await recordActivity(accessToken, refreshToken)
+        // Waits for any refresh operation before reading the current tokens.
+        const result = await withSessionOperation(async () => {
+          const currentAccessToken = getAccessToken()
+          const currentRefreshToken = sessionStorage.getItem('refresh_token')
 
-        if (active) {
+          if (!currentAccessToken || !currentRefreshToken) return null
+
+          // Identifies the authenticated session making this request.
+          const generation = authGeneration.current
+
+          const activity = await recordActivity(
+            currentAccessToken,
+            currentRefreshToken,
+          )
+
+          return {
+            activity,
+            generation,
+            refreshToken: currentRefreshToken,
+          }
+        })
+
+        // Prevents an old activity response from updating a newer session.
+        if (
+          result &&
+          active &&
+          result.generation === authGeneration.current &&
+          sessionStorage.getItem('refresh_token') === result.refreshToken
+        ) {
           // Stores the updated inactivity and absolute expiration times.
-          sessionStorage.setItem('expires_at', activity.expires_at)
+          sessionStorage.setItem('expires_at', result.activity.expires_at)
           sessionStorage.setItem(
             'absolute_expires_at',
-            activity.absolute_expires_at,
+            result.activity.absolute_expires_at,
           )
 
           // Updates the inactivity expiration timestamp in React state.
-          setInactivityExpiresAt(activity.expires_at)
+          setInactivityExpiresAt(result.activity.expires_at)
         }
       } catch {
         // Leaves the existing session expiration unchanged on failure.
@@ -321,12 +384,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Authenticates the user and stores the refresh session.
   async function login(username: string, password: string) {
+    // Starts a new authentication generation.
+    authGeneration.current += 1
+
     const tokenResponse = await loginUser(username, password)
     const accessToken = tokenResponse.access_token
     const currentUser = await getCurrentUser(accessToken)
-
-    // Starts a new authentication generation.
-    authGeneration.current += 1
 
     sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
     sessionStorage.setItem('expires_at', tokenResponse.expires_at)
@@ -394,17 +457,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Revokes the current session and clears local authentication state.
   function logout() {
-    // Invalidates any refresh requests that are still in progress.
-    authGeneration.current += 1
-
+    // Identifies the session whose backend token must be revoked.
+    const generationToLogout = authGeneration.current
     const refreshToken = sessionStorage.getItem('refresh_token')
 
-    if (refreshToken) {
-      logoutUser(refreshToken).catch(() => {
-        // Local logout still proceeds if the backend is unavailable.
-      })
-    }
+    // Tracks the logout while an in-progress refresh may rotate its token.
+    logoutGeneration.current = generationToLogout
+    logoutRefreshToken.current = refreshToken
 
+    // Invalidates any refresh requests started before logout.
+    authGeneration.current += 1
+
+    // Waits for existing session operations before revoking the latest token.
+    void withSessionOperation(async () => {
+      // Ignores this operation if a newer logout has replaced it.
+      if (logoutGeneration.current !== generationToLogout) return
+
+      const tokenToRevoke = logoutRefreshToken.current
+
+      if (tokenToRevoke) {
+        try {
+          await logoutUser(tokenToRevoke)
+        } catch {
+          // Local logout still proceeds if the backend is unavailable.
+        }
+      }
+    }).finally(() => {
+      // Clears logout tracking only if it still belongs to this logout.
+      if (logoutGeneration.current === generationToLogout) {
+        logoutGeneration.current = null
+        logoutRefreshToken.current = null
+      }
+    })
+
+    // Clears local authentication immediately without waiting for the backend.
     sessionStorage.removeItem('refresh_token')
     sessionStorage.removeItem('expires_at')
     sessionStorage.removeItem('absolute_expires_at')
@@ -412,8 +498,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null)
     setToken(null)
     setUser(null)
-
-    // Clears the inactivity expiration timestamp.
     setInactivityExpiresAt(null)
   }
 

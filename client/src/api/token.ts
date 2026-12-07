@@ -10,6 +10,24 @@ let accessTokenRefresher: AccessTokenRefresher | null = null
 // Shares an in-progress refresh request between concurrent callers.
 let refreshPromise: Promise<string | null> | null = null
 
+// Serializes operations that depend on the current access and refresh tokens.
+let sessionOperation: Promise<void> = Promise.resolve()
+
+// Runs a session operation after any previously queued operation completes.
+export function withSessionOperation<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
+  const result = sessionOperation.then(operation, operation)
+
+  // Keeps the queue running even when an operation fails.
+  sessionOperation = result.then(
+    () => undefined,
+    () => undefined,
+  )
+
+  return result
+}
+
 // Returns the current access token.
 export function getAccessToken(): string | null {
   return accessToken
@@ -32,7 +50,9 @@ export async function refreshAccessToken(): Promise<string | null> {
   if (!accessTokenRefresher) return null
 
   if (!refreshPromise) {
-    refreshPromise = accessTokenRefresher().finally(() => {
+    refreshPromise = withSessionOperation(() =>
+      accessTokenRefresher!(),
+    ).finally(() => {
       refreshPromise = null
     })
   }

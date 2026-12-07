@@ -6,9 +6,14 @@ import {
   getCurrentUser,
   loginUser,
   logoutUser,
+  recordActivity,
   refreshSession,
 } from '../../src/api/auth'
-import { setAccessToken } from '../../src/api/token'
+import {
+  getAccessToken,
+  setAccessToken,
+  withSessionOperation,
+} from '../../src/api/token'
 import type { User, TokenResponse } from '../../src/types/user'
 import { ApiError } from '../../src/api/request'
 
@@ -27,12 +32,27 @@ vi.mock('../../src/api/auth', () => ({
 }))
 
 // Mocks the shared access-token management functions.
-vi.mock('../../src/api/token', () => ({
-  setAccessToken: vi.fn(),
-  setAccessTokenRefresher: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  isAccessTokenExpiring: vi.fn(),
-}))
+vi.mock('../../src/api/token', () => {
+  let sessionOperation: Promise<void> = Promise.resolve()
+
+  return {
+    setAccessToken: vi.fn(),
+    setAccessTokenRefresher: vi.fn(),
+    refreshAccessToken: vi.fn(),
+    isAccessTokenExpiring: vi.fn(),
+    getAccessToken: vi.fn(),
+    withSessionOperation: vi.fn(<T,>(operation: () => Promise<T>) => {
+      const result = sessionOperation.then(operation, operation)
+
+      sessionOperation = result.then(
+        () => undefined,
+        () => undefined,
+      )
+
+      return result
+    }),
+  }
+})
 
 // Tests authentication state and session restoration behavior.
 describe('AuthProvider', () => {
@@ -338,10 +358,13 @@ describe('AuthProvider', () => {
       token_type: 'bearer',
     })
 
-    // Waits for the pending refresh request to finish.
+    // Waits for logout to revoke the rotated refresh token.
     await waitFor(() => {
-      expect(getCurrentUser).not.toHaveBeenCalled()
+      expect(logoutUser).toHaveBeenCalledWith('late-refresh-token')
     })
+
+    // Confirms the original refresh token was not used for revocation.
+    expect(logoutUser).not.toHaveBeenCalledWith('existing-refresh-token')
 
     // Confirms the late response did not recreate the session.
     expect(sessionStorage.getItem('refresh_token')).toBeNull()
@@ -424,5 +447,88 @@ describe('AuthProvider', () => {
       'new-user-refresh-token',
     )
     expect(setAccessToken).toHaveBeenCalledWith('new-user-access-token')
+  })
+
+  // Waits for an in-progress refresh before recording user activity.
+  it('waits for refresh rotation before recording activity', async () => {
+    // Defines the initial session tokens and expiration timestamps.
+    const initialTokenResponse: TokenResponse = {
+      access_token: 'initial-access-token',
+      refresh_token: 'initial-refresh-token',
+      expires_at: '2026-12-07T15:00:00Z',
+      absolute_expires_at: '2027-03-07T15:00:00Z',
+      token_type: 'bearer',
+    }
+
+    // Defines the authenticated user's profile.
+    const user: User = {
+      id: 1,
+      username: 'testuser',
+      email: 'test@example.com',
+    }
+
+    // Defines the updated activity expiration timestamps.
+    const activityResponse = {
+      expires_at: '2026-12-07T16:00:00Z',
+      absolute_expires_at: '2027-03-07T15:00:00Z',
+    }
+
+    // Creates a pending refresh operation that can be resolved later.
+    let resolveRefresh!: () => void
+
+    const pendingRefresh = new Promise<void>((resolve) => {
+      resolveRefresh = resolve
+    })
+
+    // Stores an existing refresh token before rendering the provider.
+    sessionStorage.setItem('refresh_token', 'old-refresh-token')
+
+    // Mocks successful session restoration and activity recording.
+    vi.mocked(refreshSession).mockResolvedValue(initialTokenResponse)
+    vi.mocked(getCurrentUser).mockResolvedValue(user)
+    vi.mocked(getAccessToken).mockReturnValue('initial-access-token')
+    vi.mocked(recordActivity).mockResolvedValue(activityResponse)
+
+    renderAuthProvider()
+
+    // Waits for the authenticated session to be restored.
+    await waitFor(() => {
+      expect(screen.getByTestId('user').textContent).toBe('testuser')
+    })
+
+    // Starts a refresh operation and keeps it pending.
+    const refreshOperation = withSessionOperation(async () => {
+      await pendingRefresh
+
+      // Stores the rotated tokens after the refresh completes.
+      sessionStorage.setItem('refresh_token', 'rotated-refresh-token')
+      vi.mocked(getAccessToken).mockReturnValue('rotated-access-token')
+    })
+
+    // Simulates user activity while the refresh is still in progress.
+    fireEvent.pointerDown(window)
+
+    // Confirms activity recording waits for the refresh operation.
+    expect(recordActivity).not.toHaveBeenCalled()
+
+    // Allows the refresh operation to finish.
+    resolveRefresh()
+    await refreshOperation
+
+    // Waits for activity recording to use the rotated session tokens.
+    await waitFor(() => {
+      expect(recordActivity).toHaveBeenCalledWith(
+        'rotated-access-token',
+        'rotated-refresh-token',
+      )
+    })
+
+    // Confirms the updated expiration timestamps were stored.
+    expect(sessionStorage.getItem('expires_at')).toBe(
+      activityResponse.expires_at,
+    )
+    expect(sessionStorage.getItem('absolute_expires_at')).toBe(
+      activityResponse.absolute_expires_at,
+    )
   })
 })
