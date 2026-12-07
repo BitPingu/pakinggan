@@ -93,7 +93,14 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
 # Authenticates a user and creates an access token and refresh session.
 @router.post("/login", response_model=TokenResponse)
 def login(user: UserLogin, db: Session = Depends(get_db)):
-    db_user = db.query(User).filter(User.username == user.username).first()
+    # Locks and refreshes the user record to prevent concurrent password changes.
+    db_user = (
+        db.query(User)
+        .filter(User.username == user.username)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
 
     # Verifies the submitted password against the stored hash.
     if not db_user or not verify_password(user.password, db_user.hashed_password):
@@ -141,9 +148,44 @@ def refresh_session(
 ):
     token_hash = hash_refresh_token(request.refresh_token)
 
+    # Retrieves the session owner before acquiring locks.
+    user_id = (
+        db.query(RefreshSession.user_id)
+        .filter(RefreshSession.token_hash == token_hash)
+        .scalar()
+    )
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    # Locks and refreshes the user record first to maintain consistent
+    # lock ordering with password changes and account deletion.
+    db_user = (
+        db.query(User)
+        .filter(User.id == user_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    if db_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    # Re-fetches and locks the session after acquiring the user lock.
+    # This catches sessions that were revoked or rotated while waiting.
     session = (
         db.query(RefreshSession)
-        .filter(RefreshSession.token_hash == token_hash)
+        .filter(
+            RefreshSession.token_hash == token_hash,
+            RefreshSession.user_id == user_id,
+        )
+        .populate_existing()
         .with_for_update()
         .first()
     )
@@ -177,14 +219,6 @@ def refresh_session(
             detail="Invalid or expired session.",
         )
 
-    db_user = db.query(User).filter(User.id == session.user_id).first()
-
-    if db_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired session.",
-        )
-
     # Generates a new access token and rotates the refresh token.
     access_token = create_access_token(
         subject=str(db_user.id),
@@ -212,13 +246,44 @@ def logout(
 ):
     token_hash = hash_refresh_token(request.refresh_token)
 
-    session = (
-        db.query(RefreshSession)
+    # Retrieves the session ID and owner before acquiring locks.
+    session_info = (
+        db.query(RefreshSession.id, RefreshSession.user_id)
         .filter(RefreshSession.token_hash == token_hash)
+        .first()
+    )
+
+    if session_info is None:
+        return
+
+    session_id, user_id = session_info
+
+    # Locks the user first to maintain consistent lock ordering.
+    db_user = (
+        db.query(User)
+        .filter(User.id == user_id)
+        .populate_existing()
         .with_for_update()
         .first()
     )
 
+    if db_user is None:
+        return
+
+    # Re-fetches the session by its stable ID after acquiring the user lock.
+    # Its token hash may have changed during a concurrent refresh.
+    session = (
+        db.query(RefreshSession)
+        .filter(
+            RefreshSession.id == session_id,
+            RefreshSession.user_id == user_id,
+        )
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    # Revokes the session if it still exists and is active.
     if session is not None and session.revoked_at is None:
         session.revoked_at = datetime.now(timezone.utc)
         db.commit()
@@ -236,11 +301,21 @@ def forgot_password(
         )
     }
 
-    db_user = db.query(User).filter(User.email == str(request.email)).first()
+    # Locks the user row to serialize concurrent password-reset requests.
+    db_user = (
+        db.query(User)
+        .filter(User.email == str(request.email))
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
 
     # Returns the same response when no account matches the submitted email.
     if db_user is None:
         return generic_response
+
+    user_id = db_user.id
+    email = db_user.email
 
     # Generates a reset token and stores only its hash and expiration.
     token, token_hash = create_password_reset_token()
@@ -255,22 +330,33 @@ def forgot_password(
 
     # Sends the reset email without exposing delivery failures to the requester.
     try:
-        send_password_reset_email(db_user.email, reset_url)
+        send_password_reset_email(email, reset_url)
 
     except Exception:
         logger.exception("Failed to send password-reset email.")
 
-        # Clears the reset token if this request's token is still active.
-        # Prevents an earlier failed request from clearing a newer reset token.
-        if db_user.password_reset_token_hash == token_hash:
-            db_user.password_reset_token_hash = None
-            db_user.password_reset_expires_at = None
+        # Re-locks the user before checking whether this request's token is active.
+        try:
+            cleanup_user = (
+                db.query(User)
+                .filter(User.id == user_id)
+                .populate_existing()
+                .with_for_update()
+                .first()
+            )
 
-            try:
+            # Clears the token only if a newer request hasn't replaced it.
+            if (
+                cleanup_user is not None
+                and cleanup_user.password_reset_token_hash == token_hash
+            ):
+                cleanup_user.password_reset_token_hash = None
+                cleanup_user.password_reset_expires_at = None
                 db.commit()
-            except Exception:
-                db.rollback()
-                logger.exception("Failed to clear the password-reset token.")
+
+        except Exception:
+            db.rollback()
+            logger.exception("Failed to clear the password-reset token.")
 
     return generic_response
 
@@ -337,12 +423,29 @@ def record_activity(
 ):
     token_hash = hash_refresh_token(request.refresh_token)
 
+    # Locks and refreshes the user record first.
+    db_user = (
+        db.query(User)
+        .filter(User.id == current_user.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    if db_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
+    # Locks the session after acquiring the user lock.
     session = (
         db.query(RefreshSession)
         .filter(
             RefreshSession.token_hash == token_hash,
-            RefreshSession.user_id == current_user.id,
+            RefreshSession.user_id == db_user.id,
         )
+        .populate_existing()
         .with_for_update()
         .first()
     )
@@ -355,6 +458,7 @@ def record_activity(
 
     now = datetime.now(timezone.utc)
 
+    # Normalizes timestamps if the database returns them without timezone information.
     expires_at = session.expires_at
     absolute_expires_at = session.absolute_expires_at
 
@@ -396,6 +500,22 @@ def delete_account(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Locks and refreshes the user record to prevent concurrent account changes.
+    current_user = (
+        db.query(User)
+        .filter(User.id == current_user.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    # Rejects requests if the user account no longer exists.
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
     # Requires the current password to confirm account ownership.
     if not verify_password(request.password, current_user.hashed_password):
         raise HTTPException(
@@ -403,7 +523,8 @@ def delete_account(
             detail="Incorrect password.",
         )
 
-    # Deletes the account without affecting the shared music library.
+    # Deletes the account and its dependent records without affecting
+    # the shared music library.
     db.delete(current_user)
     db.commit()
 
@@ -530,6 +651,22 @@ def change_username(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Locks and refreshes the user record to prevent concurrent account changes.
+    current_user = (
+        db.query(User)
+        .filter(User.id == current_user.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    # Rejects requests if the user account no longer exists.
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
     # Verifies the current password before allowing the change.
     if not verify_password(request.current_password, current_user.hashed_password):
         raise HTTPException(
@@ -565,6 +702,13 @@ def change_username(
     # Updates the username without invalidating the current session.
     current_user.username = new_username
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username already registered.",
+        )
 
     return {"message": "Your username has been changed successfully."}

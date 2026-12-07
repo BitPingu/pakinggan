@@ -1,6 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import hash_password_reset_token, verify_password
+from app.models.lastfm_connection import LastFMConnection
+from app.models.listening_history import ListeningHistory
+from app.models.refresh_session import RefreshSession
+from app.models.track import Track
 from app.models.user import User
 
 
@@ -99,6 +103,87 @@ def test_delete_account_cannot_login(client, user):
     )
 
     assert login_response.status_code == 401
+
+
+# Account deletion removes user-owned records but preserves shared music records.
+def test_delete_account_cascades_user_records(client, user, track, db_session):
+    user_record = db_session.query(User).filter(User.id == user["id"]).first()
+    track_record = db_session.query(Track).filter(Track.id == track["id"]).first()
+
+    # Creates a Last.fm connection belonging to the user.
+    lastfm_connection = LastFMConnection(
+        user_id=user_record.id,
+        lastfm_username="test_lastfm",
+        session_key="encrypted-test-session-key",
+    )
+
+    # Creates a listening-history entry for the shared track.
+    listening_history = ListeningHistory(
+        user_id=user_record.id,
+        track_id=track_record.id,
+        played_at=datetime.now(timezone.utc),
+    )
+
+    # Creates a refresh session belonging to the user.
+    refresh_session = RefreshSession(
+        user_id=user_record.id,
+        token_hash="test-refresh-token-hash",
+        expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+        absolute_expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+    )
+
+    db_session.add_all([lastfm_connection, listening_history, refresh_session])
+    db_session.flush()
+
+    # Authenticates the user to obtain an access token.
+    login_response = client.post(
+        "/api/users/login",
+        json={
+            "username": user["username"],
+            "password": "securepassword123",
+        },
+    )
+
+    token = login_response.json()["access_token"]
+
+    # Deletes the account.
+    response = client.request(
+        "DELETE",
+        "/api/users/me",
+        json={"password": "securepassword123"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 204
+
+    # Confirms the user and all dependent records were deleted.
+    assert db_session.query(User).filter(User.id == user_record.id).first() is None
+
+    assert (
+        db_session.query(LastFMConnection)
+        .filter(LastFMConnection.user_id == user_record.id)
+        .first()
+        is None
+    )
+
+    assert (
+        db_session.query(ListeningHistory)
+        .filter(ListeningHistory.user_id == user_record.id)
+        .first()
+        is None
+    )
+
+    assert (
+        db_session.query(RefreshSession)
+        .filter(RefreshSession.user_id == user_record.id)
+        .first()
+        is None
+    )
+
+    # Confirms the shared track remains in the music library.
+    assert (
+        db_session.query(Track).filter(Track.id == track_record.id).first() is not None
+    )
 
 
 # An authenticated user can change their password with the correct current password.
