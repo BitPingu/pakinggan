@@ -141,7 +141,10 @@ def refresh_session(
     token_hash = hash_refresh_token(request.refresh_token)
 
     session = (
-        db.query(RefreshSession).filter(RefreshSession.token_hash == token_hash).first()
+        db.query(RefreshSession)
+        .filter(RefreshSession.token_hash == token_hash)
+        .with_for_update()
+        .first()
     )
 
     # Rejects unknown or revoked sessions.
@@ -153,7 +156,7 @@ def refresh_session(
 
     now = datetime.now(timezone.utc)
 
-    # Handles timestamps returned without timezone information by SQLite.
+    # Normalizes timestamps if the database returns them without timezone information.
     expires_at = session.expires_at
     absolute_expires_at = session.absolute_expires_at
 
@@ -209,7 +212,10 @@ def logout(
     token_hash = hash_refresh_token(request.refresh_token)
 
     session = (
-        db.query(RefreshSession).filter(RefreshSession.token_hash == token_hash).first()
+        db.query(RefreshSession)
+        .filter(RefreshSession.token_hash == token_hash)
+        .with_for_update()
+        .first()
     )
 
     if session is not None and session.revoked_at is None:
@@ -277,7 +283,10 @@ def reset_password(
     token_hash = hash_password_reset_token(request.token)
 
     db_user = (
-        db.query(User).filter(User.password_reset_token_hash == token_hash).first()
+        db.query(User)
+        .filter(User.password_reset_token_hash == token_hash)
+        .with_for_update()
+        .first()
     )
 
     # Rejects invalid or expired reset tokens.
@@ -289,7 +298,7 @@ def reset_password(
 
     expiration = db_user.password_reset_expires_at
 
-    # Handles timestamps returned without timezone information by SQLite.
+    # Normalizes timestamps if the database returns them without timezone information.
     if expiration.tzinfo is None:
         expiration = expiration.replace(tzinfo=timezone.utc)
 
@@ -333,6 +342,7 @@ def record_activity(
             RefreshSession.token_hash == token_hash,
             RefreshSession.user_id == current_user.id,
         )
+        .with_for_update()
         .first()
     )
 
@@ -404,6 +414,22 @@ def change_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Locks and refreshes the user record to prevent concurrent password changes.
+    current_user = (
+        db.query(User)
+        .filter(User.id == current_user.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    # Rejects requests if the user account no longer exists.
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
     # Verifies the current password before allowing the change.
     if not verify_password(request.current_password, current_user.hashed_password):
         raise HTTPException(
