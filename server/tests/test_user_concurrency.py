@@ -5,7 +5,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -18,6 +18,7 @@ from app.models.refresh_session import RefreshSession
 from app.models.user import User
 from app.routers import users as users_router
 from app.schemas.user import (
+    EmailChangeRequest,
     PasswordChangeRequest,
     PasswordResetRequest,
     RefreshRequest,
@@ -175,16 +176,16 @@ def test_concurrent_password_resets_only_allow_one_success(
     test_engine,
     monkeypatch,
 ):
-    # Preserve the original hashing function before intercepting it.
-    original_hash_password = users_router.hash_password
-
-    # Coordinate both requests so the first holds the user row lock.
+    # Coordinate both requests while the first holds the user row lock.
     first_reset_locked = Event()
     release_first_reset = Event()
     call_lock = Lock()
     call_count = 0
 
-    # Pause the first password hash operation to keep its transaction open.
+    # Preserve the original password-hashing function.
+    original_hash_password = users_router.hash_password
+
+    # Pause the first request during password hashing.
     def controlled_hash_password(password):
         nonlocal call_count
 
@@ -198,7 +199,7 @@ def test_concurrent_password_resets_only_allow_one_success(
 
         return original_hash_password(password)
 
-    # Replace the router's hashing function with the controlled version.
+    # Replace the router's password-hashing function.
     monkeypatch.setattr(
         users_router,
         "hash_password",
@@ -474,3 +475,133 @@ def test_concurrent_password_changes_only_allow_one_success(
                 if test_user is not None:
                     db.delete(test_user)
                     db.commit()
+
+
+# Concurrent email changes must not allow two users to claim the same email.
+def test_concurrent_email_changes_only_allow_one_success(test_engine):
+    original_password = "original-password123"
+    shared_email = f"{uuid4().hex}@example.com"
+    user_ids = []
+
+    # Create two independent accounts with the same original password.
+    with Session(test_engine) as db:
+        users = [
+            User(
+                username=f"concurrent-email-{uuid4().hex}",
+                email=f"{uuid4().hex}@example.com",
+                hashed_password=users_router.hash_password(original_password),
+            )
+            for _ in range(2)
+        ]
+
+        db.add_all(users)
+        db.commit()
+        user_ids = [user.id for user in users]
+
+    # Coordinate both requests immediately after their duplicate-email checks.
+    duplicate_checks_complete = Event()
+    query_lock = Lock()
+    duplicate_check_count = 0
+
+    # Pause each request until both duplicate-email queries have completed.
+    def synchronize_duplicate_checks(
+        connection,
+        cursor,
+        statement,
+        parameters,
+        context,
+        executemany,
+    ):
+        nonlocal duplicate_check_count
+
+        normalized_statement = statement.upper()
+
+        if (
+            normalized_statement.lstrip().startswith("SELECT")
+            and "FROM USERS" in normalized_statement
+            and "WHERE USERS.EMAIL" in normalized_statement
+        ):
+            with query_lock:
+                duplicate_check_count += 1
+
+                if duplicate_check_count == 2:
+                    duplicate_checks_complete.set()
+
+            assert duplicate_checks_complete.wait(timeout=10), (
+                "Both duplicate-email checks did not complete."
+            )
+
+    # Register the synchronization callback on the test database engine.
+    event.listen(
+        test_engine,
+        "after_cursor_execute",
+        synchronize_duplicate_checks,
+    )
+
+    # Execute an email change using its own independent database session.
+    def change_email_with_independent_session(user_id):
+        with Session(test_engine) as db:
+            try:
+                current_user = db.get(User, user_id)
+
+                return users_router.change_email(
+                    EmailChangeRequest(
+                        email=shared_email,
+                        current_password=original_password,
+                    ),
+                    current_user=current_user,
+                    db=db,
+                )
+            except HTTPException as exc:
+                return exc
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            # Start both requests independently.
+            first = executor.submit(
+                change_email_with_independent_session,
+                user_ids[0],
+            )
+            second = executor.submit(
+                change_email_with_independent_session,
+                user_ids[1],
+            )
+
+            first_result = first.result(timeout=15)
+            second_result = second.result(timeout=15)
+
+        # Exactly one request should succeed.
+        results = [first_result, second_result]
+        successful_results = [result for result in results if isinstance(result, dict)]
+        rejected_results = [
+            result for result in results if isinstance(result, HTTPException)
+        ]
+
+        assert len(successful_results) == 1
+        assert len(rejected_results) == 1
+        assert rejected_results[0].status_code == 409
+
+        # Confirm that exactly one account owns the requested email.
+        with Session(test_engine) as db:
+            matching_users = db.query(User).filter(User.email == shared_email).all()
+
+            assert len(matching_users) == 1
+            assert matching_users[0].id in user_ids
+
+    finally:
+        # Remove the SQLAlchemy event listener.
+        event.remove(
+            test_engine,
+            "after_cursor_execute",
+            synchronize_duplicate_checks,
+        )
+
+        # Remove both committed test accounts.
+        with Session(test_engine) as db:
+            for user_id in user_ids:
+                test_user = db.get(User, user_id)
+
+                if test_user is not None:
+                    db.delete(test_user)
+
+            db.commit()

@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -464,6 +465,22 @@ def change_email(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Locks and refreshes the user record to prevent concurrent account changes.
+    current_user = (
+        db.query(User)
+        .filter(User.id == current_user.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+    # Rejects requests if the user account no longer exists.
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session.",
+        )
+
     # Verifies the current password before allowing the change.
     if not verify_password(request.current_password, current_user.hashed_password):
         raise HTTPException(
@@ -494,7 +511,14 @@ def change_email(
     current_user.password_reset_token_hash = None
     current_user.password_reset_expires_at = None
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered.",
+        )
 
     return {"message": "Your email has been changed successfully."}
 
