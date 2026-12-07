@@ -1164,8 +1164,6 @@ def test_forgot_password_failure_does_not_clear_newer_token(
     test_engine,
     monkeypatch,
 ):
-    original_send_email = users_router.send_password_reset_email
-
     first_email_started = Event()
     release_first_email = Event()
     email_call_lock = Lock()
@@ -1184,7 +1182,7 @@ def test_forgot_password_failure_does_not_clear_newer_token(
             assert release_first_email.wait(timeout=10)
             raise RuntimeError("Simulated email delivery failure.")
 
-        return original_send_email(email, reset_url)
+        return None
 
     monkeypatch.setattr(
         users_router,

@@ -372,6 +372,7 @@ def reset_password(
     db_user = (
         db.query(User)
         .filter(User.password_reset_token_hash == token_hash)
+        .populate_existing()
         .with_for_update()
         .first()
     )

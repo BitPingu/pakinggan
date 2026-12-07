@@ -431,6 +431,78 @@ def test_change_password_invalidates_reset_token(client, user, db_session):
     assert reset_response.status_code == 400
 
 
+# A successful password reset invalidates existing authentication sessions.
+def test_reset_password_success(client, user, db_session):
+    reset_token = "valid-reset-token"
+
+    user_record = db_session.query(User).filter(User.id == user["id"]).first()
+    user_record.password_reset_token_hash = hash_password_reset_token(reset_token)
+    user_record.password_reset_expires_at = datetime.now(timezone.utc) + timedelta(
+        minutes=30
+    )
+
+    # Creates an existing refresh session.
+    refresh_session = RefreshSession(
+        user_id=user_record.id,
+        token_hash="existing-refresh-token-hash",
+        expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+        absolute_expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+    )
+
+    db_session.add(refresh_session)
+    db_session.commit()
+
+    # Obtains an access token issued before the password reset.
+    login_response = client.post(
+        "/api/users/login",
+        json={
+            "username": user["username"],
+            "password": "securepassword123",
+        },
+    )
+
+    access_token = login_response.json()["access_token"]
+
+    response = client.post(
+        "/api/users/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "newsecurepassword123",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"message": "Your password has been reset successfully."}
+
+    db_session.refresh(user_record)
+    db_session.refresh(refresh_session)
+
+    assert verify_password("newsecurepassword123", user_record.hashed_password)
+    assert user_record.token_version == 1
+    assert user_record.password_reset_token_hash is None
+    assert user_record.password_reset_expires_at is None
+    assert refresh_session.revoked_at is not None
+
+    # The access token issued before the reset is no longer valid.
+    profile_response = client.get(
+        "/api/users/me",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert profile_response.status_code == 401
+
+    # The old password no longer works.
+    old_login_response = client.post(
+        "/api/users/login",
+        json={
+            "username": user["username"],
+            "password": "securepassword123",
+        },
+    )
+
+    assert old_login_response.status_code == 401
+
+
 # An authenticated user can change their email with the correct password.
 def test_change_email_success(client, user, db_session):
     login_response = client.post(
