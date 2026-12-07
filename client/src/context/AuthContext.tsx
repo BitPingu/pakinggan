@@ -17,6 +17,7 @@ import {
   setAccessToken,
   setAccessTokenRefresher,
   refreshAccessToken,
+  isAccessTokenExpiring,
 } from '../api/token'
 import { AuthContext } from './auth-context'
 
@@ -74,34 +75,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      let tokenResponse
+
       try {
         // Renews the access token without extending the inactivity period.
-        const tokenResponse = await restoreRefreshSession(refreshToken)
-
+        tokenResponse = await restoreRefreshSession(refreshToken)
+      } catch (error) {
         if (cancelled) return
 
-        // Stores the rotated refresh token and expiration timestamps.
-        sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
-        sessionStorage.setItem('expires_at', tokenResponse.expires_at)
-        sessionStorage.setItem(
-          'absolute_expires_at',
-          tokenResponse.absolute_expires_at,
-        )
-
-        // Updates the inactivity expiration timestamp in React state.
-        setInactivityExpiresAt(tokenResponse.expires_at)
-
-        // Keeps the access token in memory only.
-        setAccessToken(tokenResponse.access_token)
-        setToken(tokenResponse.access_token)
-
-        // Retrieves the authenticated user's profile.
-        const currentUser = await getCurrentUser(tokenResponse.access_token)
-
-        if (!cancelled) {
-          setUser(currentUser)
-        }
-      } catch (error) {
         // Clears the session only when the backend rejects its refresh token.
         if (
           error instanceof ApiError &&
@@ -113,11 +94,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setAccessToken(null)
           setToken(null)
           setUser(null)
-
-          // Clears the inactivity expiration timestamp.
           setInactivityExpiresAt(null)
         } else {
-          // Keeps the session available for retry after temporary failures.
+          // Preserves the session after temporary refresh failures.
+          setRestoreError(true)
+        }
+
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+
+        return
+      }
+
+      if (cancelled) return
+
+      // Stores the rotated refresh token and expiration timestamps.
+      sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
+      sessionStorage.setItem('expires_at', tokenResponse.expires_at)
+      sessionStorage.setItem(
+        'absolute_expires_at',
+        tokenResponse.absolute_expires_at,
+      )
+
+      // Updates the inactivity expiration timestamp in React state.
+      setInactivityExpiresAt(tokenResponse.expires_at)
+
+      // Keeps the access token in memory only.
+      setAccessToken(tokenResponse.access_token)
+      setToken(tokenResponse.access_token)
+
+      try {
+        // Retrieves the authenticated user's profile.
+        const currentUser = await getCurrentUser(tokenResponse.access_token)
+
+        if (!cancelled) {
+          setUser(currentUser)
+        }
+      } catch {
+        // Preserves the refreshed session if profile retrieval fails.
+        if (!cancelled) {
           setRestoreError(true)
         }
       } finally {
@@ -184,6 +200,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Removes the callback when the authentication provider unmounts.
     return () => setAccessTokenRefresher(null)
   }, [])
+
+  // Refreshes the session when the user returns to the application.
+  useEffect(() => {
+    async function handleVisibilityChange() {
+      if (document.visibilityState !== 'visible') return
+
+      const currentToken = token
+
+      // Refresh only if the access token is expired or close to expiring.
+      if (!currentToken || !isAccessTokenExpiring(currentToken)) return
+
+      try {
+        await refreshAccessToken()
+      } catch {
+        // Preserves the session after temporary failures.
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [token])
 
   // Renews the access token shortly before it expires.
   useEffect(() => {

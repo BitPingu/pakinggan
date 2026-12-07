@@ -9,7 +9,9 @@
     "format:check": "prettier --check . && cd server && uv run ruff format --check .",
     "lint": "npm --prefix client run lint && cd server && uv run ruff check .",
     "build": "npm --prefix client run build",
-    "test": "cd server && uv run pytest",
+    "test:client": "npm --prefix client run test",
+    "test:server": "cd server && uv run pytest",
+    "test": "npm run test:client && npm run test:server",
     "check": "npm run format:check && npm run lint && npm run build && npm run test"
   },
   "devDependencies": {

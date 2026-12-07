@@ -55,6 +55,7 @@ export async function recordActivity(
     method: 'POST',
     body: JSON.stringify({ refresh_token: refreshToken }),
     token: accessToken,
+    retryOnUnauthorized: false,
   })
 }
 

@@ -75,7 +75,15 @@ function SessionExpiryNotice() {
 
 // Protects application pages from unauthenticated access.
 function ProtectedLayout() {
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
+
+  if (isLoading) {
+    return (
+      <div className="app-loading-screen">
+        <EmptyState message="Getting your music ready..." loading />
+      </div>
+    )
+  }
 
   if (!user) {
     return <Navigate to="/login" replace />

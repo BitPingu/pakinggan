@@ -17,6 +17,7 @@ export class ApiError extends Error {
 interface ApiRequestOptions extends RequestInit {
   auth?: boolean
   token?: string
+  retryOnUnauthorized?: boolean
 }
 
 // Sends a request and attaches the supplied access token when available.
@@ -67,7 +68,12 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { auth = false, token, ...requestOptions } = options
+  const {
+    auth = false,
+    token,
+    retryOnUnauthorized = true,
+    ...requestOptions
+  } = options
   const requiresAuthentication = auth || Boolean(token)
 
   // Use the explicitly supplied token or the current in-memory token.
@@ -77,7 +83,11 @@ export async function apiRequest<T>(
   let response = await sendRequest(path, requestOptions, initialToken)
 
   // Refresh the access token and retry once if authentication has expired.
-  if (response.status === 401 && requiresAuthentication) {
+  if (
+    response.status === 401 &&
+    requiresAuthentication &&
+    retryOnUnauthorized
+  ) {
     const refreshedToken = await refreshAccessToken()
 
     if (refreshedToken) {

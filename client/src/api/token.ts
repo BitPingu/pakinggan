@@ -32,3 +32,25 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   return accessTokenRefresher()
 }
+
+// Checks whether an access token is expired or close to expiring.
+export function isAccessTokenExpiring(
+  token: string,
+  bufferSeconds = 60,
+): boolean {
+  try {
+    const payload = token.split('.')[1]
+
+    if (!payload) return true
+
+    const decodedPayload = JSON.parse(
+      atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
+    )
+
+    if (typeof decodedPayload.exp !== 'number') return true
+
+    return decodedPayload.exp <= Date.now() / 1000 + bufferSeconds
+  } catch {
+    return true
+  }
+}
