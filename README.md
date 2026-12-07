@@ -89,23 +89,24 @@ The Mailpit web interface is available at:
 
 ### 5. Configure Email Delivery
 
-The backend uses SMTP to send password-reset emails. The default configuration is set up for local Mailpit development.
+The backend supports Mailpit for local development and Resend for production email delivery.
 
 The following settings can be configured in `server/.env`:
 
-| Variable          | Default                   | Description                                        |
-| ----------------- | ------------------------- | -------------------------------------------------- |
-| `FRONTEND_URL`    | `http://localhost:5173`   | Frontend URL used to generate password-reset links |
-| `SMTP_HOST`       | `localhost`               | SMTP server hostname                               |
-| `SMTP_PORT`       | `1025`                    | SMTP server port                                   |
-| `SMTP_USERNAME`   | None                      | SMTP authentication username                       |
-| `SMTP_PASSWORD`   | None                      | SMTP authentication password                       |
-| `SMTP_FROM_EMAIL` | `noreply@pakinggan.local` | Sender email address                               |
-| `SMTP_USE_TLS`    | `false`                   | Whether to use STARTTLS                            |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `EMAIL_PROVIDER` | `mailpit` | Email provider (`mailpit` or `resend`) |
+| `FRONTEND_URL` | `http://localhost:5173` | Frontend URL used to generate password-reset links |
+| `SMTP_HOST` | `localhost` | SMTP server hostname |
+| `SMTP_PORT` | `1025` | SMTP server port |
+| `SMTP_FROM_EMAIL` | `noreply@pakinggan.local` | Sender email address for SMTP |
+| `SMTP_USE_TLS` | `false` | Whether to use STARTTLS |
+| `RESEND_API_KEY` | None | API key used for Resend |
+| `RESEND_FROM_EMAIL` | `onboarding@resend.dev` | Sender email address for Resend |
 
-For local development, the default settings work with Mailpit.
+For local development, use the default Mailpit configuration.
 
-For production, configure these variables with credentials and connection details from a real SMTP email provider. Do not use Mailpit as a production email service.
+For production, set `EMAIL_PROVIDER=resend` and configure the Resend API key and sender email address. Do not use Mailpit as a production email service.
 
 ### 6. Run Database Migrations
 
@@ -114,6 +115,12 @@ From the `server/` directory:
 ```bash
 uv run alembic upgrade head
 ```
+
+This applies any pending database migrations.
+
+When making database schema changes, create and review a new Alembic migration, then commit the migration file alongside the corresponding backend changes.
+
+Production database migrations are automated through GitHub Actions when changes are pushed to `main`. See the deployment workflow below.
 
 ### 7. Access the Database
 
@@ -181,3 +188,27 @@ Run `npm run format` to format files when needed.
 Run `npm run check` before committing changes to verify formatting, linting, tests, and the production build.
 
 Make sure PostgreSQL is running and the `pakinggan_test` database has been created before running the checks.
+
+## Deployment
+
+### Database Migrations
+
+Production database migrations are automated using GitHub Actions and Alembic.
+
+When changes are pushed to the `main` branch:
+
+1. GitHub Actions checks out the repository and installs backend dependencies using `uv.lock`.
+2. Alembic runs `uv run alembic upgrade head` against the production Neon PostgreSQL database.
+3. Render deploys the backend after the GitHub Actions CI check passes.
+
+The workflow is defined in `.github/workflows/database-migrations.yml`.
+
+The following repository secret must be configured under **GitHub → Settings → Secrets and variables → Actions**:
+
+| Secret | Description |
+| --- | --- |
+| `DATABASE_URL` | Connection URL for the production Neon PostgreSQL database |
+
+Render's backend service should use **After CI Checks Pass** for its Auto-Deploy setting so the deployment waits for the migration workflow to succeed.
+
+For local development, database migrations must still be applied manually using the command in the Getting Started section.

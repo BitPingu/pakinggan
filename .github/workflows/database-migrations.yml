@@ -1,0 +1,62 @@
+# Name displayed in the GitHub Actions tab.
+name: Database Migrations
+
+# Run the workflow whenever changes are pushed to main.
+# workflow_dispatch also allows us to run it manually.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Give the workflow read-only access to the repository.
+permissions:
+  contents: read
+
+# Prevent multiple production migration workflows from running
+# simultaneously. Do not cancel an active migration.
+concurrency:
+  group: pakinggan-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Run production database migrations
+    runs-on: ubuntu-latest
+
+    # Run commands from the backend directory.
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      # Download the repository contents.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Install uv, the Python package and project manager.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+
+      # Install the exact dependency versions from uv.lock.
+      # --locked prevents uv from modifying the lockfile.
+      # --no-dev excludes development-only dependencies.
+      - name: Install dependencies
+        run: uv sync --locked --no-dev
+
+      # Apply all migrations that haven't been applied yet.
+      - name: Apply database migrations
+        env:
+          # Production Neon database connection.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+          # Placeholder values satisfy the application settings
+          # imported by Alembic. Migrations do not use these secrets.
+          JWT_SECRET_KEY: ci-placeholder-not-used
+          LASTFM_API_KEY: ci-placeholder-not-used
+          LASTFM_SHARED_SECRET: ci-placeholder-not-used
+          LASTFM_ENCRYPTION_KEY: ci-placeholder-not-used
+        run: uv run --no-sync alembic upgrade head
