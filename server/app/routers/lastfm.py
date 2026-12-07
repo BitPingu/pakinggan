@@ -1,9 +1,9 @@
-import json
+import hashlib
 import secrets
+from datetime import datetime, timedelta, timezone
 
 import httpx
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -11,13 +11,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.encryption import encrypt_session_key
 from app.core.lastfm import get_auth_url, get_session
-from app.core.security import (
-    create_lastfm_state,
-    decode_lastfm_state,
-    get_current_user,
-)
+from app.core.security import get_current_user
 from app.database import get_db
 from app.models.lastfm_connection import LastFMConnection
+from app.models.oauth_state import OAuthState
 from app.models.user import User
 from app.schemas.lastfm import (
     LastFMNowPlaying,
@@ -38,68 +35,87 @@ router = APIRouter(
 )
 
 
-# Validates the Last.fm callback state against the browser cookie.
-def validate_lastfm_state(state: str, request: Request) -> int:
-    cookie_state = request.cookies.get("lastfm_state")
+# Validates and consumes a single-use Last.fm authorization state.
+def validate_lastfm_state(state: str, db: Session) -> int:
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
 
-    if not cookie_state or not secrets.compare_digest(state, cookie_state):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid Last.fm authorization state.",
-        )
+    oauth_state = (
+        db.query(OAuthState)
+        .filter(OAuthState.state_hash == state_hash)
+        .with_for_update()
+        .first()
+    )
 
-    try:
-        user_id = decode_lastfm_state(state)
-    except (jwt.InvalidTokenError, TypeError, ValueError):
+    if oauth_state is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired Last.fm authorization state.",
         )
 
+    now = datetime.now(timezone.utc)
+
+    # Handles databases that return a naive datetime despite timezone=True.
+    expires_at = oauth_state.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if expires_at <= now:
+        db.delete(oauth_state)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired Last.fm authorization state.",
+        )
+
+    user_id = oauth_state.user_id
+
+    # Consumes the state so it cannot be reused.
+    db.delete(oauth_state)
+    db.commit()
+
     return user_id
 
 
-# Redirects the user and clears the Last.fm state cookie.
+# Redirects the user after Last.fm authorization.
 def redirect_lastfm(status_value: str) -> RedirectResponse:
-    response = RedirectResponse(
+    return RedirectResponse(
         url=f"{settings.FRONTEND_URL}/settings?lastfm={status_value}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
-    response.delete_cookie(
-        key="lastfm_state",
-        path="/api/lastfm/callback",
-    )
-
-    return response
-
 
 # Returns the Last.fm authorization URL for the authenticated user.
 @router.get("/connect")
-def connect_lastfm(current_user: User = Depends(get_current_user)):
-    state = create_lastfm_state(current_user.id)
+def connect_lastfm(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Generates a cryptographically secure, random authorization state.
+    state = secrets.token_urlsafe(32)
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+
+    # Stores only the hashed state with a 10-minute expiration.
+    oauth_state = OAuthState(
+        user_id=current_user.id,
+        state_hash=state_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+
+    try:
+        db.add(oauth_state)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to initiate Last.fm authorization.",
+        )
 
     callback_url = f"{settings.BACKEND_URL}/api/lastfm/callback?state={state}"
 
     auth_url = get_auth_url(callback_url)
 
-    # Returns the authorization URL and stores the state in a secure cookie.
-    response = Response(
-        content=json.dumps({"auth_url": auth_url}),
-        media_type="application/json",
-    )
-
-    response.set_cookie(
-        key="lastfm_state",
-        value=state,
-        httponly=True,
-        secure=settings.BACKEND_URL.startswith("https://"),
-        samesite="lax",
-        max_age=600,
-        path="/api/lastfm/callback",
-    )
-
-    return response
+    return {"auth_url": auth_url}
 
 
 # Returns the authenticated user's Last.fm connection status.
@@ -314,13 +330,12 @@ def disconnect_lastfm(
 # Handles the callback after Last.fm authorization.
 @router.get("/callback")
 async def callback_lastfm(
-    request: Request,
     state: str,
     token: str | None = None,
     denied: str | None = None,
     db: Session = Depends(get_db),
 ):
-    user_id = validate_lastfm_state(state, request)
+    user_id = validate_lastfm_state(state, db)
 
     # Handles authorization declined by the user.
     if denied or not token:

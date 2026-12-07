@@ -1,20 +1,38 @@
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.security import create_lastfm_state
 from app.models.lastfm_connection import LastFMConnection
+from app.models.oauth_state import OAuthState
 from app.schemas.album import AlbumResponse
 from app.schemas.artist import ArtistResponse
 from app.schemas.lastfm import LastFMTrack, NowPlayingMetadata
 from app.schemas.track import TrackResponse
 
 
-# Authenticated users are redirected to Last.fm with a state cookie.
-def test_connect_lastfm(client, user):
-    # Logs in to obtain an access token.
+# Creates a valid, database-backed Last.fm authorization state.
+def create_oauth_state(user_id: int, db_session) -> str:
+    state = secrets.token_urlsafe(32)
+
+    oauth_state = OAuthState(
+        user_id=user_id,
+        state_hash=hashlib.sha256(state.encode("utf-8")).hexdigest(),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+
+    db_session.add(oauth_state)
+    db_session.commit()
+
+    return state
+
+
+# Authenticated users can initiate Last.fm authorization.
+def test_connect_lastfm(client, user, db_session):
     login_response = client.post(
         "/api/users/login",
         json={
@@ -25,7 +43,6 @@ def test_connect_lastfm(client, user):
 
     token = login_response.json()["access_token"]
 
-    # Mocks the Last.fm authorization URL.
     with patch(
         "app.routers.lastfm.get_auth_url",
         return_value="https://www.last.fm/api/auth/?mocked",
@@ -39,19 +56,22 @@ def test_connect_lastfm(client, user):
     assert response.status_code == 200
     assert response.json() == {"auth_url": "https://www.last.fm/api/auth/?mocked"}
 
-    # Verifies that the callback URL contains the authorization state.
     callback_url = mock_auth_url.call_args.args[0]
 
     assert callback_url.startswith("http://localhost:8000/api/lastfm/callback?state=")
 
-    # Verifies that the state cookie is configured securely.
-    state_cookie = response.cookies.get("lastfm_state")
+    # Verifies that the authorization state is stored as a hash.
+    state = callback_url.split("state=", 1)[1]
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
 
-    assert state_cookie is not None
-    assert "httponly" in response.headers["set-cookie"].lower()
-    assert "max-age=600" in response.headers["set-cookie"].lower()
-    assert "samesite=lax" in response.headers["set-cookie"].lower()
-    assert "path=/api/lastfm/callback" in response.headers["set-cookie"].lower()
+    oauth_state = (
+        db_session.query(OAuthState).filter(OAuthState.state_hash == state_hash).first()
+    )
+
+    assert oauth_state is not None
+    assert oauth_state.user_id == user["id"]
+    assert oauth_state.state_hash != state
+    assert oauth_state.expires_at is not None
 
 
 # Unauthenticated users cannot connect a Last.fm account.
@@ -64,51 +84,26 @@ def test_connect_lastfm_unauthenticated(client):
     assert response.status_code == 401
 
 
-# Callback requests with a missing state cookie are rejected.
-def test_callback_lastfm_missing_state_cookie(client, user):
-    state = create_lastfm_state(user["id"])
-
+# Callback requests without a state parameter are rejected.
+def test_callback_lastfm_missing_state(client):
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
+        params={"token": "mock-token"},
+        follow_redirects=False,
     )
 
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid Last.fm authorization state."
+    assert response.status_code == 422
 
 
-# Callback requests with mismatched state values are rejected.
-def test_callback_lastfm_invalid_state(client, user):
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        "different-state",
-        path="/api/lastfm/callback",
-    )
-
+# Callback requests with an unknown state are rejected.
+def test_callback_lastfm_invalid_state(client):
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
-    )
-
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid Last.fm authorization state."
-
-
-# Callback requests with an invalid state token are rejected.
-def test_callback_lastfm_invalid_token(client):
-    invalid_state = "invalid-token"
-
-    client.cookies.set(
-        "lastfm_state",
-        invalid_state,
-        path="/api/lastfm/callback",
-    )
-
-    response = client.get(
-        "/api/lastfm/callback",
-        params={"state": invalid_state, "token": "mock-token"},
+        params={
+            "state": "invalid-state",
+            "token": "mock-token",
+        },
+        follow_redirects=False,
     )
 
     assert response.status_code == 400
@@ -117,36 +112,96 @@ def test_callback_lastfm_invalid_token(client):
     )
 
 
-# Authorization declined by the user redirects to the frontend.
-def test_callback_lastfm_authorization_cancelled(client, user):
-    state = create_lastfm_state(user["id"])
+# Expired authorization states are rejected and deleted.
+def test_callback_lastfm_expired_state(client, user, db_session):
+    state = secrets.token_urlsafe(32)
 
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
+    oauth_state = OAuthState(
+        user_id=user["id"],
+        state_hash=hashlib.sha256(state.encode("utf-8")).hexdigest(),
+        expires_at=datetime.now(timezone.utc) - timedelta(minutes=1),
     )
+
+    db_session.add(oauth_state)
+    db_session.commit()
 
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "denied": "1"},
+        params={
+            "state": state,
+            "token": "mock-token",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Invalid or expired Last.fm authorization state."
+    )
+
+    assert (
+        db_session.query(OAuthState)
+        .filter(OAuthState.state_hash == oauth_state.state_hash)
+        .first()
+        is None
+    )
+
+
+# Authorization states can only be used once.
+def test_callback_lastfm_state_cannot_be_reused(client, user, db_session):
+    state = create_oauth_state(user["id"], db_session)
+
+    first_response = client.get(
+        "/api/lastfm/callback",
+        params={
+            "state": state,
+            "denied": "1",
+        },
+        follow_redirects=False,
+    )
+
+    assert first_response.status_code == 303
+    assert first_response.headers["location"].endswith("/settings?lastfm=cancelled")
+
+    second_response = client.get(
+        "/api/lastfm/callback",
+        params={
+            "state": state,
+            "denied": "1",
+        },
+        follow_redirects=False,
+    )
+
+    assert second_response.status_code == 400
+    assert second_response.json()["detail"] == (
+        "Invalid or expired Last.fm authorization state."
+    )
+
+
+# Authorization declined by the user redirects to the frontend.
+def test_callback_lastfm_authorization_cancelled(
+    client,
+    user,
+    db_session,
+):
+    state = create_oauth_state(user["id"], db_session)
+
+    response = client.get(
+        "/api/lastfm/callback",
+        params={
+            "state": state,
+            "denied": "1",
+        },
         follow_redirects=False,
     )
 
     assert response.status_code == 303
     assert response.headers["location"].endswith("/settings?lastfm=cancelled")
-    assert "lastfm_state" in response.headers["set-cookie"]
 
 
 # Missing authorization tokens are treated as cancelled requests.
-def test_callback_lastfm_missing_token(client, user):
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+def test_callback_lastfm_missing_token(client, user, db_session):
+    state = create_oauth_state(user["id"], db_session)
 
     response = client.get(
         "/api/lastfm/callback",
@@ -164,18 +219,20 @@ def test_callback_lastfm_missing_token(client, user):
     new_callable=AsyncMock,
     side_effect=ValueError("Last.fm API request failed."),
 )
-def test_callback_lastfm_api_error(mock_get_session, client, user):
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+def test_callback_lastfm_api_error(
+    mock_get_session,
+    client,
+    user,
+    db_session,
+):
+    state = create_oauth_state(user["id"], db_session)
 
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
+        params={
+            "state": state,
+            "token": "mock-token",
+        },
         follow_redirects=False,
     )
 
@@ -202,17 +259,14 @@ def test_callback_lastfm_create_connection(
     user,
     db_session,
 ):
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+    state = create_oauth_state(user["id"], db_session)
 
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
+        params={
+            "state": state,
+            "token": "mock-token",
+        },
         follow_redirects=False,
     )
 
@@ -261,17 +315,14 @@ def test_callback_lastfm_update_connection(
     db_session.add(connection)
     db_session.commit()
 
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+    state = create_oauth_state(user["id"], db_session)
 
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
+        params={
+            "state": state,
+            "token": "mock-token",
+        },
         follow_redirects=False,
     )
 
@@ -305,22 +356,32 @@ def test_callback_lastfm_database_error(
     user,
     db_session,
 ):
-    state = create_lastfm_state(user["id"])
+    state = create_oauth_state(user["id"], db_session)
 
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+    # Allows the state-consumption commit, then fails the connection commit.
+    original_commit = db_session.commit
+    commit_count = 0
+
+    def fail_connection_commit():
+        nonlocal commit_count
+        commit_count += 1
+
+        if commit_count == 2:
+            raise SQLAlchemyError("Database error")
+
+        original_commit()
 
     with patch.object(
         db_session,
         "commit",
-        side_effect=SQLAlchemyError("Database error"),
+        side_effect=fail_connection_commit,
     ):
         response = client.get(
             "/api/lastfm/callback",
-            params={"state": state, "token": "mock-token"},
+            params={
+                "state": state,
+                "token": "mock-token",
+            },
             follow_redirects=False,
         )
 
@@ -337,18 +398,20 @@ def test_callback_lastfm_database_error(
     new_callable=AsyncMock,
     side_effect=httpx.ConnectError("Connection failed."),
 )
-def test_callback_lastfm_connection_error(mock_get_session, client, user):
-    state = create_lastfm_state(user["id"])
-
-    client.cookies.set(
-        "lastfm_state",
-        state,
-        path="/api/lastfm/callback",
-    )
+def test_callback_lastfm_connection_error(
+    mock_get_session,
+    client,
+    user,
+    db_session,
+):
+    state = create_oauth_state(user["id"], db_session)
 
     response = client.get(
         "/api/lastfm/callback",
-        params={"state": state, "token": "mock-token"},
+        params={
+            "state": state,
+            "token": "mock-token",
+        },
         follow_redirects=False,
     )
 
@@ -360,7 +423,6 @@ def test_callback_lastfm_connection_error(mock_get_session, client, user):
 
 # Authenticated users without a Last.fm connection receive a disconnected status.
 def test_get_lastfm_status_disconnected(client, user):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -385,7 +447,6 @@ def test_get_lastfm_status_disconnected(client, user):
 
 # Authenticated users with a Last.fm connection receive a connected status.
 def test_get_lastfm_status_connected(client, user, db_session):
-    # Creates an existing Last.fm connection.
     connection = LastFMConnection(
         user_id=user["id"],
         lastfm_username="radiohead_fan",
@@ -395,7 +456,6 @@ def test_get_lastfm_status_connected(client, user, db_session):
     db_session.add(connection)
     db_session.commit()
 
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -427,7 +487,6 @@ def test_get_lastfm_status_unauthenticated(client):
 
 # Authenticated users can disconnect their Last.fm account.
 def test_disconnect_lastfm(client, user, db_session):
-    # Creates an existing Last.fm connection.
     connection = LastFMConnection(
         user_id=user["id"],
         lastfm_username="radiohead_fan",
@@ -437,7 +496,6 @@ def test_disconnect_lastfm(client, user, db_session):
     db_session.add(connection)
     db_session.commit()
 
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -456,7 +514,6 @@ def test_disconnect_lastfm(client, user, db_session):
     assert response.status_code == 204
     assert response.content == b""
 
-    # Verifies the Last.fm connection was deleted.
     assert (
         db_session.query(LastFMConnection)
         .filter(LastFMConnection.user_id == user["id"])
@@ -467,7 +524,6 @@ def test_disconnect_lastfm(client, user, db_session):
 
 # Users can disconnect even when no Last.fm connection exists.
 def test_disconnect_lastfm_already_disconnected(client, user):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -518,7 +574,6 @@ def test_get_recent_tracks(mock_lastfm_request, client, user):
         }
     }
 
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -564,7 +619,6 @@ def test_get_recent_tracks(mock_lastfm_request, client, user):
     return_value=None,
 )
 def test_get_recent_tracks_not_connected(mock_lastfm_request, client, user):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -593,7 +647,6 @@ def test_get_recent_tracks_not_connected(mock_lastfm_request, client, user):
     side_effect=ValueError("Last.fm API request failed."),
 )
 def test_get_recent_tracks_api_error(mock_lastfm_request, client, user):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -628,7 +681,6 @@ def test_get_recent_tracks_connection_error(
     client,
     user,
 ):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -676,7 +728,6 @@ def test_get_recent_tracks_invalid_response(
 ):
     mock_lastfm_request.return_value = api_response
 
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
@@ -705,7 +756,6 @@ def test_get_recent_tracks_invalid_response(
     return_value={"recenttracks": {"track": []}},
 )
 def test_get_recent_tracks_empty(mock_lastfm_request, client, user):
-    # Logs in to obtain an access token.
     login_response = client.post(
         "/api/users/login",
         json={
