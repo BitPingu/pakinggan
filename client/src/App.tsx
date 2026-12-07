@@ -95,7 +95,11 @@ function App() {
   const { user, isLoading, restoreError, retrySessionRestore } = useAuth()
 
   if (isLoading) {
-    return <EmptyState message="Loading..." />
+    return (
+      <div className="app-loading-screen">
+        <EmptyState message="Getting your music ready..." loading />
+      </div>
+    )
   }
 
   if (restoreError) {

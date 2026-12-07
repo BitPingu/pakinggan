@@ -180,7 +180,7 @@ function ArtistsPage() {
 
         {/* Loading, error, empty, and populated states */}
         {isLoading ? (
-          <EmptyState message="Loading artists…" />
+          <EmptyState message="Loading artists…" loading />
         ) : error ? (
           <EmptyState message={error} />
         ) : (

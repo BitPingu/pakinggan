@@ -31,7 +31,7 @@ function LoginPage() {
   }
 
   if (isLoading) {
-    return <EmptyState message="Loading..." />
+    return <EmptyState message="Loading..." loading />
   }
 
   if (user) {

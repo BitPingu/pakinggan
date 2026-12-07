@@ -237,7 +237,7 @@ function TracksPage() {
         {deleteError && <p className="form-error">{deleteError}</p>}
 
         {isLoading ? (
-          <EmptyState message="Loading tracks…" />
+          <EmptyState message="Loading tracks…" loading />
         ) : error ? (
           <EmptyState message={error} />
         ) : tracks.length === 0 ? (

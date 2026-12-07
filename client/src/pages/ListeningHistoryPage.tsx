@@ -219,7 +219,7 @@ function ListeningHistoryPage() {
 
       <section className="library-section">
         {isLoading ? (
-          <EmptyState message="Loading listening history…" />
+          <EmptyState message="Loading listening history…" loading />
         ) : error ? (
           <EmptyState message={error} />
         ) : history.length === 0 ? (

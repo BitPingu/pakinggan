@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getNowPlaying } from '../api/lastfm'
 import type { LastFMTrack, NowPlayingMetadata } from '../types/lastfm'
 import PageHeader from '../components/PageHeader/PageHeader'
+import EmptyState from '../components/EmptyState/EmptyState'
 import '../styles/now-playing.css'
 
 // Displays the immersive Now Playing experience.
@@ -74,7 +75,7 @@ function NowPlayingPage() {
       {/* Main listening experience */}
       <section className="listening-experience">
         {isLoading ? (
-          <p>Loading current track...</p>
+          <EmptyState message="Loading current track…" loading />
         ) : nowPlaying ? (
           <div className="listening-track" key={trackKey}>
             <div className="listening-artwork-container">

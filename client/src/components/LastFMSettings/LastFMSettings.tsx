@@ -5,6 +5,7 @@ import {
   getLastFMStatus,
 } from '../../api/lastfm'
 import type { LastFMStatus } from '../../types/lastfm'
+import EmptyState from '../EmptyState/EmptyState'
 import './LastFMSettings.css'
 
 interface LastFMSettingsProps {
@@ -72,7 +73,7 @@ function LastFMSettings({ successMessage }: LastFMSettingsProps) {
 
       {isLoading ? (
         // Displays a loading message while retrieving connection status.
-        <p>Loading connection status...</p>
+        <EmptyState message="Loading connection status…" loading />
       ) : connection === null ? null : connection.connected ? (
         // Displays the disconnect button and connected account information.
         <div className="lastfm-connection">

@@ -331,7 +331,7 @@ function DashboardPage() {
         </div>
 
         {isNowPlayingLoading ? (
-          <EmptyState message="Checking what you're listening to…" />
+          <EmptyState message="Checking what you're listening to…" loading />
         ) : nowPlaying ? (
           <div className="now-playing-card">
             {nowPlaying.image && (
@@ -379,7 +379,7 @@ function DashboardPage() {
         </div>
 
         {isRecentHistoryLoading ? (
-          <EmptyState message="Loading listening history…" />
+          <EmptyState message="Loading listening history…" loading />
         ) : recentHistory.length === 0 ? (
           <EmptyState
             icon={Music2}
@@ -413,7 +413,7 @@ function DashboardPage() {
         <h2>Top Artists</h2>
 
         {isTopArtistsLoading ? (
-          <EmptyState message="Loading your top artists…" />
+          <EmptyState message="Loading your top artists…" loading />
         ) : topArtists.length === 0 ? (
           <EmptyState
             icon={Users}

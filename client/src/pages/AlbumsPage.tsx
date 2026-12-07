@@ -221,7 +221,7 @@ function AlbumsPage() {
 
         {/* Loading, error, empty, and populated states */}
         {isLoading ? (
-          <EmptyState message="Loading albums…" />
+          <EmptyState message="Loading albums…" loading />
         ) : error ? (
           <EmptyState message={error} />
         ) : albums.length === 0 ? (
