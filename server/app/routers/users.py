@@ -240,6 +240,7 @@ def forgot_password(
     db_user.password_reset_token_hash = token_hash
     db_user.password_reset_expires_at = get_password_reset_expiration()
 
+    # Saves the reset token before attempting email delivery.
     db.commit()
 
     # Builds the frontend URL containing the plaintext reset token.
@@ -248,8 +249,21 @@ def forgot_password(
     # Sends the reset email without exposing delivery failures to the requester.
     try:
         send_password_reset_email(db_user.email, reset_url)
+
     except Exception:
         logger.exception("Failed to send password-reset email.")
+
+        # Clears the reset token if this request's token is still active.
+        # Prevents an earlier failed request from clearing a newer reset token.
+        if db_user.password_reset_token_hash == token_hash:
+            db_user.password_reset_token_hash = None
+            db_user.password_reset_expires_at = None
+
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Failed to clear the password-reset token.")
 
     return generic_response
 
