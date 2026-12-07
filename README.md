@@ -93,16 +93,16 @@ The backend supports Mailpit for local development and Resend for production ema
 
 The following settings can be configured in `server/.env`:
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `EMAIL_PROVIDER` | `mailpit` | Email provider (`mailpit` or `resend`) |
-| `FRONTEND_URL` | `http://localhost:5173` | Frontend URL used to generate password-reset links |
-| `SMTP_HOST` | `localhost` | SMTP server hostname |
-| `SMTP_PORT` | `1025` | SMTP server port |
-| `SMTP_FROM_EMAIL` | `noreply@pakinggan.local` | Sender email address for SMTP |
-| `SMTP_USE_TLS` | `false` | Whether to use STARTTLS |
-| `RESEND_API_KEY` | None | API key used for Resend |
-| `RESEND_FROM_EMAIL` | `onboarding@resend.dev` | Sender email address for Resend |
+| Variable            | Default                   | Description                                        |
+| ------------------- | ------------------------- | -------------------------------------------------- |
+| `EMAIL_PROVIDER`    | `mailpit`                 | Email provider (`mailpit` or `resend`)             |
+| `FRONTEND_URL`      | `http://localhost:5173`   | Frontend URL used to generate password-reset links |
+| `SMTP_HOST`         | `localhost`               | SMTP server hostname                               |
+| `SMTP_PORT`         | `1025`                    | SMTP server port                                   |
+| `SMTP_FROM_EMAIL`   | `noreply@pakinggan.local` | Sender email address for SMTP                      |
+| `SMTP_USE_TLS`      | `false`                   | Whether to use STARTTLS                            |
+| `RESEND_API_KEY`    | None                      | API key used for Resend                            |
+| `RESEND_FROM_EMAIL` | `onboarding@resend.dev`   | Sender email address for Resend                    |
 
 For local development, use the default Mailpit configuration.
 
@@ -205,8 +205,8 @@ The workflow is defined in `.github/workflows/database-migrations.yml`.
 
 The following repository secret must be configured under **GitHub → Settings → Secrets and variables → Actions**:
 
-| Secret | Description |
-| --- | --- |
+| Secret         | Description                                                |
+| -------------- | ---------------------------------------------------------- |
 | `DATABASE_URL` | Connection URL for the production Neon PostgreSQL database |
 
 Render's backend service should use **After CI Checks Pass** for its Auto-Deploy setting so the deployment waits for the migration workflow to succeed.
