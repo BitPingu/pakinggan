@@ -7,6 +7,9 @@ type AccessTokenRefresher = () => Promise<string | null>
 // Stores the callback registered by the authentication provider.
 let accessTokenRefresher: AccessTokenRefresher | null = null
 
+// Shares an in-progress refresh request between concurrent callers.
+let refreshPromise: Promise<string | null> | null = null
+
 // Returns the current access token.
 export function getAccessToken(): string | null {
   return accessToken
@@ -24,13 +27,17 @@ export function setAccessTokenRefresher(
   accessTokenRefresher = refresher
 }
 
-// Requests a new access token through the registered callback.
+// Refreshes the access token, sharing an in-progress request when necessary.
 export async function refreshAccessToken(): Promise<string | null> {
-  if (!accessTokenRefresher) {
-    return null
+  if (!accessTokenRefresher) return null
+
+  if (!refreshPromise) {
+    refreshPromise = accessTokenRefresher().finally(() => {
+      refreshPromise = null
+    })
   }
 
-  return accessTokenRefresher()
+  return refreshPromise
 }
 
 // Checks whether an access token is expired or close to expiring.

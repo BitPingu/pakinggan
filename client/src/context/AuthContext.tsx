@@ -8,7 +8,6 @@ import {
   loginUser,
   logoutUser,
   recordActivity,
-  refreshSession,
   registerUser,
 } from '../api/auth'
 import type { User } from '../types/user'
@@ -19,21 +18,8 @@ import {
   refreshAccessToken,
   isAccessTokenExpiring,
 } from '../api/token'
+import { restoreRefreshSession } from '../api/session'
 import { AuthContext } from './auth-context'
-
-// Shares an in-progress refresh request between component effect executions.
-let sessionRestorePromise: ReturnType<typeof refreshSession> | null = null
-
-// Prevents simultaneous requests from rotating the same refresh token.
-function restoreRefreshSession(refreshToken: string) {
-  if (!sessionRestorePromise) {
-    sessionRestorePromise = refreshSession(refreshToken).finally(() => {
-      sessionRestorePromise = null
-    })
-  }
-
-  return sessionRestorePromise
-}
 
 // Provides authentication state and functions to the application.
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -63,11 +49,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Prevents overlapping activity updates.
   const activityRequestInProgress = useRef(false)
 
+  // Invalidates refresh requests started before logout or a new login.
+  const authGeneration = useRef(0)
+
   // Restores the user's session using the stored refresh token.
   useEffect(() => {
     let cancelled = false
 
     async function restoreSession() {
+      const generation = authGeneration.current
       const refreshToken = sessionStorage.getItem('refresh_token')
 
       if (!refreshToken) {
@@ -81,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Renews the access token without extending the inactivity period.
         tokenResponse = await restoreRefreshSession(refreshToken)
       } catch (error) {
-        if (cancelled) return
+        if (cancelled || generation !== authGeneration.current) return
 
         // Clears the session only when the backend rejects its refresh token.
         if (
@@ -107,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      if (cancelled) return
+      if (cancelled || generation !== authGeneration.current) return
 
       // Stores the rotated refresh token and expiration timestamps.
       sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
@@ -128,16 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Retrieves the authenticated user's profile.
         const currentUser = await getCurrentUser(tokenResponse.access_token)
 
-        if (!cancelled) {
+        if (!cancelled && generation === authGeneration.current) {
           setUser(currentUser)
         }
       } catch {
         // Preserves the refreshed session if profile retrieval fails.
-        if (!cancelled) {
+        if (!cancelled && generation === authGeneration.current) {
           setRestoreError(true)
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && generation === authGeneration.current) {
           setIsLoading(false)
         }
       }
@@ -153,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Registers the callback used to renew expired access tokens.
   useEffect(() => {
     setAccessTokenRefresher(async () => {
+      const generation = authGeneration.current
       const refreshToken = sessionStorage.getItem('refresh_token')
 
       if (!refreshToken) {
@@ -162,6 +153,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         // Renews the access token and rotates the refresh token.
         const tokenResponse = await restoreRefreshSession(refreshToken)
+
+        // Ignores refresh results from an outdated authentication session.
+        if (generation !== authGeneration.current) {
+          return null
+        }
 
         // Stores the rotated refresh token and expiration timestamps.
         sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
@@ -177,6 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         return tokenResponse.access_token
       } catch (error) {
+        if (generation !== authGeneration.current) {
+          return null
+        }
+
         // Clears the session if the backend rejects the refresh token.
         if (
           error instanceof ApiError &&
@@ -325,6 +325,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const accessToken = tokenResponse.access_token
     const currentUser = await getCurrentUser(accessToken)
 
+    // Starts a new authentication generation.
+    authGeneration.current += 1
+
     sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
     sessionStorage.setItem('expires_at', tokenResponse.expires_at)
     sessionStorage.setItem(
@@ -391,6 +394,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Revokes the current session and clears local authentication state.
   function logout() {
+    // Invalidates any refresh requests that are still in progress.
+    authGeneration.current += 1
+
     const refreshToken = sessionStorage.getItem('refresh_token')
 
     if (refreshToken) {

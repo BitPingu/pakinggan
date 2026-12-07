@@ -50,6 +50,30 @@ describe('access token management', () => {
     await expect(refreshAccessToken()).resolves.toBe('new-access-token')
     expect(refresher).toHaveBeenCalledOnce()
   })
+
+  // Ensures concurrent callers share one refresh request.
+  it('shares one refresh request between concurrent callers', async () => {
+    let resolveRefresh!: (token: string) => void
+
+    const refresher = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveRefresh = resolve
+        }),
+    )
+
+    setAccessTokenRefresher(refresher)
+
+    const firstRequest = refreshAccessToken()
+    const secondRequest = refreshAccessToken()
+
+    expect(refresher).toHaveBeenCalledOnce()
+
+    resolveRefresh('new-access-token')
+
+    await expect(firstRequest).resolves.toBe('new-access-token')
+    await expect(secondRequest).resolves.toBe('new-access-token')
+  })
 })
 
 // Tests access token expiration detection.
