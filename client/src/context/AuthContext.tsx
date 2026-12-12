@@ -98,6 +98,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return null
           }
 
+          // Stores the rotated refresh token before another session operation can start.
+          sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
+          sessionStorage.setItem('expires_at', tokenResponse.expires_at)
+          sessionStorage.setItem(
+            'absolute_expires_at',
+            tokenResponse.absolute_expires_at,
+          )
+
           return tokenResponse
         })
       } catch (error) {
@@ -134,14 +142,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (cancelled || generation !== authGeneration.current) return
-
-      // Stores the rotated refresh token and expiration timestamps.
-      sessionStorage.setItem('refresh_token', tokenResponse.refresh_token)
-      sessionStorage.setItem('expires_at', tokenResponse.expires_at)
-      sessionStorage.setItem(
-        'absolute_expires_at',
-        tokenResponse.absolute_expires_at,
-      )
 
       // Updates the inactivity expiration timestamp in React state.
       setInactivityExpiresAt(tokenResponse.expires_at)

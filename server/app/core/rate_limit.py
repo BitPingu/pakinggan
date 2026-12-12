@@ -34,7 +34,7 @@ def check_rate_limit(
 
     # Hashes the identifier to avoid storing raw IP addresses or emails in Redis keys.
     identifier_hash = hashlib.sha256(identifier.encode()).hexdigest()
-    redis_key = f"pakingan:rate-limit:{scope}:{identifier_hash}"
+    redis_key = f"pakinggan:rate-limit:{scope}:{identifier_hash}"
 
     result = get_redis_client().eval(
         RATE_LIMIT_SCRIPT,

@@ -61,7 +61,7 @@ app.include_router(listening_history_router)
 # Returns a welcome message from the API.
 @app.get("/")
 def root():
-    return {"message": "Welcome to Pakingan API"}
+    return {"message": "Welcome to pakinggan API"}
 
 
 # Checks whether the FastAPI application is running.

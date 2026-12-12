@@ -4,6 +4,7 @@
 @import './styles/settings.css';
 @import './styles/listening-history.css';
 @import './styles/now-playing.css';
+@import './styles/landing.css';
 
 /* Displays a warning when the session is close to expiring. */
 .session-expiry-notice {

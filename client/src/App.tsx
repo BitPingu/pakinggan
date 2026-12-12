@@ -15,6 +15,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import SettingsPage from './pages/SettingsPage'
 import ListeningHistoryPage from './pages/ListeningHistoryPage'
 import NowPlayingPage from './pages/NowPlayingPage'
+import LandingPage from './pages/LandingPage'
 import './App.css'
 
 // Warns the user when their session is close to expiring from inactivity.
@@ -86,7 +87,7 @@ function ProtectedLayout() {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/" replace />
   }
 
   return (
@@ -127,27 +128,36 @@ function App() {
     <>
       <SessionExpiryNotice />
       <Routes>
+        {/* Public landing page */}
+        <Route path="/" element={<LandingPage />} />
+
         {/* Authentication pages */}
         <Route
           path="/login"
-          element={user ? <Navigate to="/" replace /> : <LoginPage />}
+          element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
         />
         <Route
           path="/register"
-          element={user ? <Navigate to="/" replace /> : <RegisterPage />}
+          element={
+            user ? <Navigate to="/dashboard" replace /> : <RegisterPage />
+          }
         />
         <Route
           path="/forgot-password"
-          element={user ? <Navigate to="/" replace /> : <ForgotPasswordPage />}
+          element={
+            user ? <Navigate to="/dashboard" replace /> : <ForgotPasswordPage />
+          }
         />
         <Route
           path="/reset-password"
-          element={user ? <Navigate to="/" replace /> : <ResetPasswordPage />}
+          element={
+            user ? <Navigate to="/dashboard" replace /> : <ResetPasswordPage />
+          }
         />
 
         {/* Protected application pages */}
         <Route element={<ProtectedLayout />}>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/artists" element={<ArtistsPage />} />
           <Route path="/albums" element={<AlbumsPage />} />
           <Route path="/tracks" element={<TracksPage />} />
@@ -159,7 +169,7 @@ function App() {
         {/* Redirect unknown URLs */}
         <Route
           path="*"
-          element={<Navigate to={user ? '/' : '/login'} replace />}
+          element={<Navigate to={user ? '/dashboard' : '/'} replace />}
         />
       </Routes>
     </>

@@ -29,6 +29,9 @@ function ForgotPasswordPage() {
   return (
     <main className="login-page">
       <form className="login-form" onSubmit={handleSubmit}>
+        <Link to="/" className="login-home-link">
+          ← Back to home
+        </Link>
         <h1>Forgot password?</h1>
         <p className="login-description">
           Enter the email address associated with your account. If an account

@@ -25,6 +25,21 @@
   font-size: 22px;
 }
 
+.sidebar-brand-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar-brand-link:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #a78bfa;
+  outline-offset: 4px;
+}
+
 .brand-name {
   overflow: hidden;
   font-weight: 700;

@@ -64,6 +64,9 @@ function RegisterPage() {
   return (
     <main className="login-page">
       <form className="login-form" onSubmit={handleSubmit}>
+        <Link to="/" className="login-home-link">
+          ← Back to home
+        </Link>
         <h1>Create an account</h1>
         <p className="login-description">Sign up for your pakinggan account.</p>
 

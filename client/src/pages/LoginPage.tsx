@@ -23,7 +23,7 @@ function LoginPage() {
 
     try {
       await login(username, password)
-      navigate('/')
+      navigate('/dashboard')
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
         setError('Too many login attempts. Please try again later.')
@@ -40,12 +40,15 @@ function LoginPage() {
   }
 
   if (user) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/dashboard" replace />
   }
 
   return (
     <main className="login-page">
       <form className="login-form" onSubmit={handleSubmit}>
+        <Link to="/" className="login-home-link">
+          ← Back to home
+        </Link>
         <h1>Welcome back</h1>
         <p className="login-description">Log in to your pakinggan account.</p>
 

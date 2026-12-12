@@ -9,7 +9,7 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import './Sidebar.css'
 
@@ -22,7 +22,7 @@ interface SidebarProps {
 const navigationSections = [
   {
     heading: 'OVERVIEW',
-    items: [{ label: 'Dashboard', icon: LayoutDashboard, path: '/' }],
+    items: [{ label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' }],
   },
   {
     heading: 'LIBRARY',
@@ -56,18 +56,20 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
       return
     }
 
+    navigate('/', { replace: true })
     logout()
-    navigate('/login', { replace: true })
   }
 
   return (
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       {/* Application branding */}
       <div className="sidebar-brand">
-        <span className="brand-icon">
-          <Music2 size={19} strokeWidth={2} aria-hidden="true" />
-        </span>
-        <span className="brand-name">pakinggan</span>
+        <Link to="/" className="sidebar-brand-link" aria-label="home">
+          <span className="brand-icon">
+            <Music2 size={19} strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className="brand-name">pakinggan</span>
+        </Link>
         <button
           className="sidebar-toggle"
           type="button"
@@ -93,7 +95,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 <NavLink
                   key={item.label}
                   to={item.path}
-                  end={item.path === '/'}
+                  end={item.path === '/dashboard'}
                   className={({ isActive }) =>
                     `nav-item ${isActive ? 'active' : ''}`
                   }

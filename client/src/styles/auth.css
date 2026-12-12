@@ -19,6 +19,25 @@
   background: #17171d;
 }
 
+.login-home-link {
+  align-self: flex-start;
+  margin-bottom: 24px;
+  color: #9696a2;
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.login-home-link:hover {
+  color: #c4b5fd;
+}
+
+.login-home-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #a78bfa;
+  outline-offset: 4px;
+}
+
 .login-form h1 {
   margin: 0;
   font-size: 26px;
@@ -75,6 +94,10 @@
 .login-form button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.login-form button + .login-description {
+  margin-top: 24px;
 }
 
 .forgot-password-link {
