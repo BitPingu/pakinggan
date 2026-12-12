@@ -6,6 +6,7 @@ from threading import Event, Lock
 from time import monotonic, sleep
 from uuid import uuid4
 
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session
@@ -29,6 +30,14 @@ from app.schemas.user import (
     RefreshRequest,
     UserLogin,
 )
+
+
+@pytest.fixture(autouse=True)
+def mock_forgot_password_rate_limit(monkeypatch):
+    monkeypatch.setattr(
+        "app.routers.users.check_rate_limit",
+        lambda **kwargs: (False, 3600),
+    )
 
 
 # Concurrent refresh requests using the same token must not both succeed.
