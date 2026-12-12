@@ -317,3 +317,25 @@ def test_get_current_user_invalidated_token(client, user, db_session):
     )
 
     assert response.status_code == 401
+
+
+# login is rejected when the IP rate limit is exceeded
+def test_login_rate_limited(client, monkeypatch):
+    from app.core import rate_limit
+
+    def mock_check_rate_limit(**kwargs):
+        return True, 120
+
+    monkeypatch.setattr(rate_limit, "check_rate_limit", mock_check_rate_limit)
+
+    response = client.post(
+        "/api/users/login",
+        json={
+            "username": "gavin",
+            "password": "securepassword123",
+        },
+    )
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == "Too many requests. Please try again later."
+    assert response.headers["Retry-After"] == "120"

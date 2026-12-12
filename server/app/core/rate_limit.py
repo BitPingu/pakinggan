@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 
 from fastapi import HTTPException, Request
 
@@ -47,6 +48,19 @@ def check_rate_limit(
     return request_count > limit, retry_after
 
 
+# Gets the visitor IP address from the trusted proxy header.
+def get_client_ip(request: Request) -> str:
+    client_ip = request.headers.get("CF-Connecting-IP")
+
+    if client_ip:
+        try:
+            return str(ipaddress.ip_address(client_ip.strip()))
+        except ValueError:
+            pass
+
+    return request.client.host if request.client else "unknown"
+
+
 # Creates a FastAPI dependency that enforces a rate limit.
 def rate_limit_dependency(
     scope: str,
@@ -54,7 +68,7 @@ def rate_limit_dependency(
     window_seconds: int,
 ):
     def dependency(request: Request):
-        identifier = request.client.host if request.client else "unknown"
+        identifier = get_client_ip(request)
 
         blocked, retry_after = check_rate_limit(
             identifier=identifier,

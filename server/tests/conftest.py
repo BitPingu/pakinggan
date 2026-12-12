@@ -10,6 +10,22 @@ from app.database import Base, get_db
 from app.main import app
 
 
+# Prevent application tests from sharing real Redis rate-limit counters.
+@pytest.fixture(autouse=True)
+def mock_login_rate_limit(monkeypatch, request):
+    # Rate-limit unit tests must exercise the real implementation.
+    if request.module.__name__.endswith("test_rate_limit"):
+        return
+
+    from app.core import rate_limit
+
+    monkeypatch.setattr(
+        rate_limit,
+        "check_rate_limit",
+        lambda **kwargs: (False, 900),
+    )
+
+
 # Creates a database engine for the test session.
 @pytest.fixture(scope="session")
 def test_engine():

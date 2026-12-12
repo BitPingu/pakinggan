@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.email import send_password_reset_email
-from app.core.rate_limit import check_rate_limit
+from app.core.rate_limit import check_rate_limit, rate_limit_dependency
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
     create_access_token,
@@ -102,7 +102,19 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
 
 
 # Authenticates a user and creates an access token and refresh session.
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[
+        Depends(
+            rate_limit_dependency(
+                scope="login",
+                limit=10,
+                window_seconds=900,
+            )
+        )
+    ],
+)
 def login(user: UserLogin, db: Session = Depends(get_db)):
     # Locks and refreshes the user record to prevent concurrent password changes.
     db_user = (

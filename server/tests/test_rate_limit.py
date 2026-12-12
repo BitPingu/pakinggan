@@ -1,10 +1,75 @@
 from unittest.mock import Mock
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
 from app.core import rate_limit
+
+
+# Uses the Cloudflare visitor IP when it contains a valid IPv4 address.
+def test_get_client_ip_ipv4():
+    app = FastAPI()
+
+    @app.get("/test")
+    def test_endpoint(request: Request):
+        return {"ip": rate_limit.get_client_ip(request)}
+
+    response = TestClient(app).get(
+        "/test",
+        headers={"CF-Connecting-IP": "203.0.113.10"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "203.0.113.10"
+
+
+# Uses the Cloudflare visitor IP when it contains a valid IPv6 address.
+def test_get_client_ip_ipv6():
+    app = FastAPI()
+
+    @app.get("/test")
+    def test_endpoint(request: Request):
+        return {"ip": rate_limit.get_client_ip(request)}
+
+    response = TestClient(app).get(
+        "/test",
+        headers={"CF-Connecting-IP": "2001:db8::1"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "2001:db8::1"
+
+
+# Falls back to the connection IP when the Cloudflare header is missing.
+def test_get_client_ip_missing_header():
+    app = FastAPI()
+
+    @app.get("/test")
+    def test_endpoint(request: Request):
+        return {"ip": rate_limit.get_client_ip(request)}
+
+    response = TestClient(app).get("/test")
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "testclient"
+
+
+# Falls back to the connection IP when the Cloudflare header is invalid.
+def test_get_client_ip_invalid_header():
+    app = FastAPI()
+
+    @app.get("/test")
+    def test_endpoint(request: Request):
+        return {"ip": rate_limit.get_client_ip(request)}
+
+    response = TestClient(app).get(
+        "/test",
+        headers={"CF-Connecting-IP": "not-an-ip"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "testclient"
 
 
 # Allows requests that remain within the configured limit.
