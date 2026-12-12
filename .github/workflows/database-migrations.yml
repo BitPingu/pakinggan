@@ -55,8 +55,8 @@ jobs:
 
           # Placeholder values satisfy the application settings
           # imported by Alembic. Migrations do not use these secrets.
-          JWT_SECRET_KEY: ci-placeholder-not-used
+          JWT_SECRET_KEY: ci-only-secret-key-at-least-32-characters-long
           LASTFM_API_KEY: ci-placeholder-not-used
           LASTFM_SHARED_SECRET: ci-placeholder-not-used
-          LASTFM_ENCRYPTION_KEY: ci-placeholder-not-used
+          LASTFM_ENCRYPTION_KEY: ${{ secrets.CI_LASTFM_ENCRYPTION_KEY }}
         run: uv run --no-sync alembic upgrade head
