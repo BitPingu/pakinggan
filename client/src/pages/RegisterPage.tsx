@@ -49,6 +49,10 @@ function RegisterPage() {
         setError(
           'That username or email is already registered. Please try another.',
         )
+      } else if (error instanceof ApiError && error.status === 429) {
+        setError(
+          'Too many registration attempts from your network. Please try again later.',
+        )
       } else {
         setError('Unable to create your account. Please try again.')
       }
