@@ -16,6 +16,7 @@ import SettingsPage from './pages/SettingsPage'
 import ListeningHistoryPage from './pages/ListeningHistoryPage'
 import NowPlayingPage from './pages/NowPlayingPage'
 import LandingPage from './pages/LandingPage'
+import PublicProfilePage from './pages/PublicProfilePage'
 import './App.css'
 
 // Warns the user when their session is close to expiring from inactivity.
@@ -165,6 +166,9 @@ function App() {
           <Route path="/history" element={<ListeningHistoryPage />} />
           <Route path="/now-playing" element={<NowPlayingPage />} />
         </Route>
+
+        {/* Public music profiles */}
+        <Route path="/:username" element={<PublicProfilePage />} />
 
         {/* Redirect unknown URLs */}
         <Route

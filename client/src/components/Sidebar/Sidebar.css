@@ -170,10 +170,31 @@
 .sidebar-bottom {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   margin-top: auto;
   padding: 18px 6px 8px;
   border-top: 1px solid #292930;
+}
+
+.profile-link {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.profile-link:hover {
+  opacity: 0.8;
+}
+
+.profile-link:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 4px;
 }
 
 .profile-avatar {
@@ -194,9 +215,16 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
   gap: 4px;
   font-size: 13px;
   font-weight: 500;
+}
+
+.profile-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-subtitle {

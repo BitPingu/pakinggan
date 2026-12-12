@@ -118,14 +118,21 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
       {/* User profile section */}
       <div className="sidebar-bottom">
-        <div className="profile-avatar">
-          {user?.username.charAt(0).toUpperCase() ?? '?'}
-        </div>
+        <Link
+          to={`/${user?.username}`}
+          className="profile-link"
+          aria-label="View public profile"
+          title="View public profile"
+        >
+          <div className="profile-avatar">
+            {user?.username.charAt(0).toUpperCase() ?? '?'}
+          </div>
 
-        <div className="profile-info">
-          <span>{user?.username}</span>
-          <span className="profile-subtitle">Account</span>
-        </div>
+          <div className="profile-info">
+            <span>{user?.username}</span>
+            <span className="profile-subtitle">Profile</span>
+          </div>
+        </Link>
 
         <div className="profile-actions">
           <button
