@@ -71,6 +71,7 @@ def test_logout_rejects_rotated_token(client, user, db_session):
 # A valid refresh token generates new tokens and rotates the session token.
 def test_refresh_session_success(client, user, db_session):
     _, refresh_token, session = create_authenticated_session(client, db_session)
+    original_expiration = session.expires_at
 
     response = client.post(
         "/api/users/refresh",
@@ -87,6 +88,16 @@ def test_refresh_session_success(client, user, db_session):
 
     # Verifies that the new refresh token is stored as a hash.
     db_session.refresh(session)
+
+    expiration = session.expires_at
+    if expiration.tzinfo is None:
+        expiration = expiration.replace(tzinfo=timezone.utc)
+
+    expected_expiration = original_expiration
+    if expected_expiration.tzinfo is None:
+        expected_expiration = expected_expiration.replace(tzinfo=timezone.utc)
+
+    assert expiration == expected_expiration
 
     assert session.token_hash == hash_refresh_token(tokens["refresh_token"])
     assert session.token_hash != hash_refresh_token(refresh_token)
@@ -141,6 +152,41 @@ def test_refresh_session_rejects_expired_session(client, user, db_session):
 
     db_session.refresh(session)
     assert session.revoked_at is not None
+
+
+# A session exceeding its absolute expiration is rejected and revoked.
+def test_refresh_session_rejects_absolute_expiration(client, user, db_session):
+    _, refresh_token, session = create_authenticated_session(client, db_session)
+
+    session.absolute_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db_session.commit()
+
+    response = client.post(
+        "/api/users/refresh",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired session."
+
+    db_session.refresh(session)
+    assert session.revoked_at is not None
+
+
+# A revoked refresh session cannot be used to obtain new tokens.
+def test_refresh_session_rejects_revoked_session(client, user, db_session):
+    _, refresh_token, session = create_authenticated_session(client, db_session)
+
+    session.revoked_at = datetime.now(timezone.utc)
+    db_session.commit()
+
+    response = client.post(
+        "/api/users/refresh",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired session."
 
 
 # Genuine user activity extends the inactivity expiration.

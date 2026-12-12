@@ -1,6 +1,7 @@
 import os
 from typing import Literal
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,8 +13,8 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_SESSION_INACTIVITY_DAYS: int = 7
-    REFRESH_SESSION_ABSOLUTE_DAYS: int = 90
+    REFRESH_SESSION_INACTIVITY_DAYS: int = Field(default=7, gt=0)
+    REFRESH_SESSION_ABSOLUTE_DAYS: int = Field(default=90, gt=0)
 
     # Last.fm API configuration.
     LASTFM_API_KEY: str
@@ -36,6 +37,17 @@ class Settings(BaseSettings):
     # Resend HTTP API configuration.
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str = "onboarding@resend.dev"
+
+    # Ensures the absolute session lifetime is not shorter than inactivity.
+    @model_validator(mode="after")
+    def validate_refresh_session_durations(self):
+        if self.REFRESH_SESSION_ABSOLUTE_DAYS < self.REFRESH_SESSION_INACTIVITY_DAYS:
+            raise ValueError(
+                "Absolute session duration must be greater than or equal "
+                "to inactivity duration."
+            )
+
+        return self
 
     model_config = SettingsConfigDict(
         env_file=os.getenv("ENV_FILE", ".env"),

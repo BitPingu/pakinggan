@@ -89,12 +89,13 @@ def create_access_token(subject: str, token_version: int) -> str:
     )
 
 
-# Verifies the signature and expiration, then returns the token's payload.
+# Verifies the signature, required claims, and expiration, then returns the payload.
 def decode_access_token(token: str) -> dict:
     return jwt.decode(
         token,
         settings.JWT_SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
+        options={"require": ["sub", "ver", "exp"]},
     )
 
 
@@ -121,15 +122,18 @@ def decode_lastfm_state(token: str) -> int:
         token,
         settings.JWT_SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
+        options={"require": ["sub", "purpose", "exp"]},
     )
 
     if payload.get("purpose") != "lastfm":
         raise jwt.InvalidTokenError("Invalid Last.fm authorization state.")
 
-    try:
-        user_id = int(payload.get("sub"))
-    except (TypeError, ValueError):
+    subject = payload.get("sub")
+
+    if not isinstance(subject, str) or not subject.isdecimal():
         raise jwt.InvalidTokenError("Invalid Last.fm authorization state.")
+
+    user_id = int(subject)
 
     if user_id <= 0:
         raise jwt.InvalidTokenError("Invalid Last.fm authorization state.")
@@ -151,10 +155,23 @@ def get_current_user(
     # Validates and decodes the token.
     try:
         payload = decode_access_token(token)
-        user_id = int(payload.get("sub"))
+        subject = payload.get("sub")
+
+        if not isinstance(subject, str) or not subject.isdecimal():
+            raise credentials_exception
+
+        user_id = int(subject)
+
+        if user_id <= 0:
+            raise credentials_exception
+
         token_version = payload.get("ver")
 
-        if not isinstance(token_version, int) or isinstance(token_version, bool):
+        if (
+            not isinstance(token_version, int)
+            or isinstance(token_version, bool)
+            or token_version < 0
+        ):
             raise credentials_exception
 
     except (jwt.InvalidTokenError, TypeError, ValueError):
