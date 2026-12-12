@@ -5,6 +5,8 @@ import httpx
 
 from app.core.config import settings
 
+LASTFM_REQUEST_TIMEOUT = 10.0
+
 
 # Generates an API signature for authenticated Last.fm requests.
 def generate_api_signature(params: dict[str, str]) -> str:
@@ -32,7 +34,7 @@ async def make_api_request(
 ) -> dict:
     # Sends the request using the provided or a temporary HTTP client.
     if client is None:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=LASTFM_REQUEST_TIMEOUT) as client:
             response = await client.get(
                 "https://ws.audioscrobbler.com/2.0/",
                 params=params,

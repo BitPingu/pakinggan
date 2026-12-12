@@ -1,7 +1,8 @@
 import os
 from typing import Literal
 
-from pydantic import Field, model_validator
+from cryptography.fernet import Fernet
+from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,20 +11,40 @@ class Settings(BaseSettings):
     TEST_DATABASE_URL: str | None = None  # optional
 
     # Authentication configuration.
-    JWT_SECRET_KEY: str
+    JWT_SECRET_KEY: str = Field(min_length=32)
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_SESSION_INACTIVITY_DAYS: int = Field(default=7, gt=0)
     REFRESH_SESSION_ABSOLUTE_DAYS: int = Field(default=90, gt=0)
+
+    # Redis rate-limiting configuration.
+    UPSTASH_REDIS_REST_URL: str | None = None
+    UPSTASH_REDIS_REST_TOKEN: str | None = None
 
     # Last.fm API configuration.
     LASTFM_API_KEY: str
     LASTFM_SHARED_SECRET: str
     LASTFM_ENCRYPTION_KEY: str
 
+    # Ensures the Last.fm encryption key is a valid Fernet key.
+    @field_validator("LASTFM_ENCRYPTION_KEY")
+    @classmethod
+    def validate_lastfm_encryption_key(cls, value: str) -> str:
+        try:
+            Fernet(value.encode())
+        except ValueError as exc:
+            raise ValueError(
+                "LASTFM_ENCRYPTION_KEY must be a valid Fernet key."
+            ) from exc
+
+        return value
+
     # Application URL configuration.
-    FRONTEND_URL: str = "http://localhost:5173"
-    BACKEND_URL: str = "http://localhost:8000"
+    FRONTEND_URL: AnyHttpUrl = "http://localhost:5173"
+    BACKEND_URL: AnyHttpUrl = "http://localhost:8000"
+
+    # Identifies the application environment for environment-specific settings.
+    ENVIRONMENT: Literal["development", "production"] = "development"
 
     # Email delivery configuration.
     EMAIL_PROVIDER: Literal["mailpit", "resend"] = "mailpit"
@@ -46,6 +67,18 @@ class Settings(BaseSettings):
                 "Absolute session duration must be greater than or equal "
                 "to inactivity duration."
             )
+
+        return self
+
+    # Requires HTTPS for application URLs in production.
+    @model_validator(mode="after")
+    def validate_production_urls(self):
+        if self.ENVIRONMENT == "production":
+            if self.FRONTEND_URL.scheme != "https":
+                raise ValueError("FRONTEND_URL must use HTTPS in production.")
+
+            if self.BACKEND_URL.scheme != "https":
+                raise ValueError("BACKEND_URL must use HTTPS in production.")
 
         return self
 

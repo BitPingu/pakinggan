@@ -15,6 +15,9 @@ from app.models.user import User
 # Selects a recommended password-hashing configuration.
 password_hash = PasswordHash.recommended()
 
+# Provides a dummy hash for consistent password verification during login.
+DUMMY_PASSWORD_HASH = password_hash.hash(secrets.token_urlsafe(32))
+
 # Extracts the bearer token from the Authorization header.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/users/login")
 
@@ -91,12 +94,27 @@ def create_access_token(subject: str, token_version: int) -> str:
 
 # Verifies the signature, required claims, and expiration, then returns the payload.
 def decode_access_token(token: str) -> dict:
-    return jwt.decode(
+    payload = jwt.decode(
         token,
         settings.JWT_SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
         options={"require": ["sub", "ver", "exp"]},
     )
+
+    subject = payload["sub"]
+    token_version = payload["ver"]
+
+    if not isinstance(subject, str) or not subject.isdecimal():
+        raise jwt.InvalidTokenError("Invalid access token subject.")
+
+    if (
+        not isinstance(token_version, int)
+        or isinstance(token_version, bool)
+        or token_version < 0
+    ):
+        raise jwt.InvalidTokenError("Invalid access token version.")
+
+    return payload
 
 
 # Creates a short-lived JWT for Last.fm authorization.

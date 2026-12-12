@@ -1,6 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
-from app.core.security import hash_password_reset_token, verify_password
+from app.core.security import (
+    hash_password_reset_token,
+    hash_refresh_token,
+    verify_password,
+)
 from app.models.lastfm_connection import LastFMConnection
 from app.models.listening_history import ListeningHistory
 from app.models.refresh_session import RefreshSession
@@ -386,6 +390,50 @@ def test_change_password_invalidates_access_token(client, user):
     )
 
     assert profile_response.status_code == 401
+
+
+# Changing a password revokes all existing refresh sessions.
+def test_change_password_revokes_refresh_sessions(client, user, db_session):
+    login_response = client.post(
+        "/api/users/login",
+        json={
+            "username": user["username"],
+            "password": "securepassword123",
+        },
+    )
+
+    access_token = login_response.json()["access_token"]
+    refresh_token = login_response.json()["refresh_token"]
+
+    session = (
+        db_session.query(RefreshSession)
+        .filter(RefreshSession.token_hash == hash_refresh_token(refresh_token))
+        .first()
+    )
+
+    assert session is not None
+    assert session.revoked_at is None
+
+    response = client.put(
+        "/api/users/me/password",
+        json={
+            "current_password": "securepassword123",
+            "new_password": "newsecurepassword123",
+        },
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    db_session.refresh(session)
+    assert session.revoked_at is not None
+
+    refresh_response = client.post(
+        "/api/users/refresh",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert refresh_response.status_code == 401
 
 
 # Changing a password invalidates any outstanding password-reset token.

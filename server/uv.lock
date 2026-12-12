@@ -1463,6 +1463,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "sqlalchemy", version = "2.0.55", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "sqlalchemy", version = "2.1.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "upstash-redis" },
 ]
 
 [package.dev-dependencies]
@@ -1484,6 +1485,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "sqlalchemy", specifier = ">=2.0.55" },
+    { name = "upstash-redis", specifier = ">=1.10.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -2559,6 +2561,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7a/29/6a1391d31cd00ff9e927215a224a880e1e84e826b64ba80a499e51c074d8/tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d", size = 201017, upload-time = "2026-10-28T09:57:09.137Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec", size = 348210, upload-time = "2026-10-28T09:57:07.276Z" },
+]
+
+[[package]]
+name = "upstash-redis"
+version = "1.10.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/58/93/99bef8fc40c3ccb22f55fa7a064e2c62ad73e5ea19829665474fb85c37b9/upstash_redis-1.10.0.tar.gz", hash = "sha256:b3523de773d580ca254c63880af2535c62ee0ab423fe78aedfe0c3c35b04fe7d", size = 55066, upload-time = "2026-11-24T08:43:53.117Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/18/cd/c44a5e426f3fe6f5c65e37c753518b78ecb3510f95c57d9923a81a9568c0/upstash_redis-1.10.0-py3-none-any.whl", hash = "sha256:297df5ee903eed3cb39315344fffee266538ec8fc2867a7a90cff08a08d7aaa2", size = 57349, upload-time = "2026-11-24T08:43:52.25Z" },
 ]
 
 [[package]]

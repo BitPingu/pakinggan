@@ -1,4 +1,8 @@
-from app.core.security import decode_access_token, verify_password
+from app.core.security import (
+    DUMMY_PASSWORD_HASH,
+    decode_access_token,
+    verify_password,
+)
 from app.models.user import User
 
 
@@ -209,6 +213,30 @@ def test_login_nonexistent_user(client):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid username or password."
+
+
+# Password verification still occurs when the username doesn't exist.
+def test_login_nonexistent_user_verifies_dummy_hash(client, monkeypatch):
+    from app.routers import users as users_router
+
+    verification_calls = []
+
+    def mock_verify_password(password, hashed_password):
+        verification_calls.append(hashed_password)
+        return False
+
+    monkeypatch.setattr(users_router, "verify_password", mock_verify_password)
+
+    response = client.post(
+        "/api/users/login",
+        json={
+            "username": "unknown",
+            "password": "securepassword123",
+        },
+    )
+
+    assert response.status_code == 401
+    assert verification_calls == [DUMMY_PASSWORD_HASH]
 
 
 # user can retrieve their own profile (valid token)

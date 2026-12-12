@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Event, Lock
@@ -14,9 +16,11 @@ from app.core.security import (
     hash_refresh_token,
     verify_password,
 )
+from app.models.oauth_state import OAuthState
 from app.models.refresh_session import RefreshSession
 from app.models.user import User
 from app.routers import users as users_router
+from app.routers.lastfm import validate_lastfm_state
 from app.schemas.user import (
     EmailChangeRequest,
     ForgotPasswordRequest,
@@ -1250,6 +1254,152 @@ def test_forgot_password_failure_does_not_clear_newer_token(
         release_first_email.set()
 
         # Remove the test account.
+        with Session(test_engine) as db:
+            if user_id is not None:
+                test_user = db.get(User, user_id)
+
+                if test_user is not None:
+                    db.delete(test_user)
+                    db.commit()
+
+
+# Concurrent callbacks using the same OAuth state must only allow one success.
+def test_concurrent_oauth_state_consumption_only_allows_one_success(test_engine):
+    first_state_locked = Event()
+    release_first_state = Event()
+    call_lock = Lock()
+    call_count = 0
+
+    state = secrets.token_urlsafe(32)
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    user_id = None
+
+    # Create a user and OAuth state accessible to independent sessions.
+    with Session(test_engine) as db:
+        user = User(
+            username=f"concurrent-oauth-{uuid4().hex}",
+            email=f"{uuid4().hex}@example.com",
+            hashed_password="unused-test-password-hash",
+        )
+        db.add(user)
+        db.flush()
+        user_id = user.id
+
+        oauth_state = OAuthState(
+            user_id=user.id,
+            state_hash=state_hash,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        db.add(oauth_state)
+        db.commit()
+
+    # Pause the first request after PostgreSQL grants its row lock.
+    def synchronize_state_queries(
+        connection,
+        cursor,
+        statement,
+        parameters,
+        context,
+        executemany,
+    ):
+        nonlocal call_count
+
+        normalized_statement = statement.upper()
+
+        if (
+            normalized_statement.lstrip().startswith("SELECT")
+            and "FROM OAUTH_STATES" in normalized_statement
+            and "FOR UPDATE" in normalized_statement
+        ):
+            with call_lock:
+                call_count += 1
+                is_first_call = call_count == 1
+
+            if is_first_call:
+                first_state_locked.set()
+                assert release_first_state.wait(timeout=10)
+
+    # Register the synchronization callback.
+    event.listen(
+        test_engine,
+        "after_cursor_execute",
+        synchronize_state_queries,
+    )
+
+    # Consume the state using an independent database session.
+    def consume_state():
+        with Session(test_engine) as db:
+            try:
+                return validate_lastfm_state(state, db)
+            except HTTPException as exc:
+                return exc
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            # Start the first callback and wait until it holds the row lock.
+            first = executor.submit(consume_state)
+            assert first_state_locked.wait(timeout=10)
+
+            # Start the second callback while the first holds the lock.
+            second = executor.submit(consume_state)
+
+            # Verify that PostgreSQL confirms the second query is waiting.
+            deadline = monotonic() + 10
+            second_is_waiting = False
+
+            while monotonic() < deadline:
+                with test_engine.connect() as connection:
+                    second_is_waiting = connection.execute(
+                        text(
+                            """
+                            SELECT EXISTS (
+                                SELECT 1
+                                FROM pg_stat_activity
+                                WHERE wait_event_type = 'Lock'
+                                  AND query ILIKE '%oauth_states%'
+                                  AND query ILIKE '%FOR UPDATE%'
+                            )
+                            """
+                        )
+                    ).scalar_one()
+
+                if second_is_waiting:
+                    break
+
+                sleep(0.05)
+
+            assert second_is_waiting, (
+                "The second OAuth callback did not wait for the state row lock."
+            )
+
+            # Allow the first callback to consume and commit the state.
+            release_first_state.set()
+
+            first_result = first.result(timeout=10)
+            second_result = second.result(timeout=10)
+
+        # Only the first callback should successfully consume the state.
+        assert first_result == user_id
+        assert isinstance(second_result, HTTPException)
+        assert second_result.status_code == 400
+
+        # Confirm that the OAuth state was deleted.
+        with Session(test_engine) as db:
+            stored_state = (
+                db.query(OAuthState).filter(OAuthState.state_hash == state_hash).first()
+            )
+            assert stored_state is None
+
+    finally:
+        # Always release the first callback and remove the event listener.
+        release_first_state.set()
+        event.remove(
+            test_engine,
+            "after_cursor_execute",
+            synchronize_state_queries,
+        )
+
+        # Remove the committed test user.
         with Session(test_engine) as db:
             if user_id is not None:
                 test_user = db.get(User, user_id)

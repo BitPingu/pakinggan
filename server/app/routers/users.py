@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.email import send_password_reset_email
+from app.core.rate_limit import check_rate_limit
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     create_access_token,
     create_password_reset_token,
     create_refresh_token,
@@ -84,7 +86,16 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
 
     # Saves the new user to the database.
     db.add(db_user)
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username or email already registered.",
+        )
+
     db.refresh(db_user)
 
     return db_user
@@ -102,8 +113,12 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         .first()
     )
 
-    # Verifies the submitted password against the stored hash.
-    if not db_user or not verify_password(user.password, db_user.hashed_password):
+    # Verifies the submitted password against the stored or dummy hash.
+    hashed_password = db_user.hashed_password if db_user else DUMMY_PASSWORD_HASH
+
+    password_valid = verify_password(user.password, hashed_password)
+
+    if db_user is None or not password_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password.",
@@ -301,6 +316,23 @@ def forgot_password(
         )
     }
 
+    # Limits password-reset requests for each email address.
+    email_identifier = str(request.email).strip().lower()
+
+    blocked, retry_after = check_rate_limit(
+        identifier=email_identifier,
+        scope="forgot-password-email",
+        limit=3,
+        window_seconds=3600,
+    )
+
+    if blocked:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password-reset requests. Please try again later.",
+            headers={"Retry-After": str(max(1, retry_after))},
+        )
+
     # Locks the user row to serialize concurrent password-reset requests.
     db_user = (
         db.query(User)
@@ -326,7 +358,7 @@ def forgot_password(
     db.commit()
 
     # Builds the frontend URL containing the plaintext reset token.
-    reset_url = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}"
+    reset_url = f"{str(settings.FRONTEND_URL).rstrip('/')}/reset-password?token={token}"
 
     # Sends the reset email without exposing delivery failures to the requester.
     try:

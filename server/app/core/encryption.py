@@ -1,4 +1,4 @@
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import settings
 
@@ -14,5 +14,8 @@ def encrypt_session_key(session_key: str) -> str:
 
 # Decrypts a Last.fm session key.
 def decrypt_session_key(encrypted_key: str) -> str:
-    decrypted_key = fernet.decrypt(encrypted_key.encode())
-    return decrypted_key.decode()
+    try:
+        decrypted_key = fernet.decrypt(encrypted_key.encode())
+        return decrypted_key.decode()
+    except (InvalidToken, ValueError, UnicodeDecodeError) as exc:
+        raise ValueError("Unable to decrypt Last.fm session key.") from exc

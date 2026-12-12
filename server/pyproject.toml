@@ -18,6 +18,7 @@ dependencies = [
     "pydantic-settings>=2.15.0",
     "pyjwt>=2.15.1",
     "sqlalchemy>=2.0.55",
+    "upstash-redis>=1.10.0",
 ]
 
 [build-system]

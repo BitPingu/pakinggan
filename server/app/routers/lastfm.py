@@ -79,7 +79,7 @@ def validate_lastfm_state(state: str, db: Session) -> int:
 # Redirects the user after Last.fm authorization.
 def redirect_lastfm(status_value: str) -> RedirectResponse:
     return RedirectResponse(
-        url=f"{settings.FRONTEND_URL}/settings?lastfm={status_value}",
+        url=f"{str(settings.FRONTEND_URL).rstrip('/')}/settings?lastfm={status_value}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
@@ -111,7 +111,9 @@ def connect_lastfm(
             detail="Unable to initiate Last.fm authorization.",
         )
 
-    callback_url = f"{settings.BACKEND_URL}/api/lastfm/callback?state={state}"
+    callback_url = (
+        f"{str(settings.BACKEND_URL).rstrip('/')}/api/lastfm/callback?state={state}"
+    )
 
     auth_url = get_auth_url(callback_url)
 

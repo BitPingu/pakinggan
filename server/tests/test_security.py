@@ -104,6 +104,44 @@ def test_decode_access_token():
     assert "exp" in payload
 
 
+# Access tokens with invalid subjects cannot be decoded.
+@pytest.mark.parametrize("subject", ["invalid", "", "-1", "1.5", 1, None, True])
+def test_decode_access_token_invalid_subject(subject):
+    payload = {
+        "sub": subject,
+        "ver": 0,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }
+
+    token = jwt.encode(
+        payload,
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
+# Access tokens with invalid token versions cannot be decoded.
+@pytest.mark.parametrize("token_version", [-1, True, False, 1.5, "0", None])
+def test_decode_access_token_invalid_token_version(token_version):
+    payload = {
+        "sub": "1",
+        "ver": token_version,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }
+
+    token = jwt.encode(
+        payload,
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
 # Access tokens missing required claims cannot be decoded.
 @pytest.mark.parametrize(
     "payload",
