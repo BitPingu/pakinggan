@@ -43,7 +43,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
 # Configures cross-origin requests from the frontend.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_URL],
+    allow_origins=[str(settings.FRONTEND_URL).rstrip("/")],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
