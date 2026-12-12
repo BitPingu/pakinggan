@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import EmptyState from '../components/EmptyState/EmptyState'
+import { ApiError } from '../api/request'
 
 // Allows users to authenticate with their pakinggan account.
 function LoginPage() {
@@ -23,8 +24,12 @@ function LoginPage() {
     try {
       await login(username, password)
       navigate('/')
-    } catch {
-      setError('Invalid username or password.')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        setError('Too many login attempts. Please try again later.')
+      } else {
+        setError('Invalid username or password.')
+      }
     } finally {
       setIsSubmitting(false)
     }
