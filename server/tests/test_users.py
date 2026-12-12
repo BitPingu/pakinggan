@@ -154,6 +154,32 @@ def test_create_user_username_too_long(client):
     assert response.status_code == 422
 
 
+# registration is rejected when the IP rate limit is exceeded
+def test_create_user_rate_limited(client, monkeypatch):
+    from app.core import rate_limit
+
+    def mock_check_rate_limit(**kwargs):
+        assert kwargs["scope"] == "register"
+        assert kwargs["limit"] == 5
+        assert kwargs["window_seconds"] == 900
+        return True, 120
+
+    monkeypatch.setattr(rate_limit, "check_rate_limit", mock_check_rate_limit)
+
+    response = client.post(
+        "/api/users/",
+        json={
+            "username": "gavin",
+            "email": "gavin@example.com",
+            "password": "securepassword123",
+        },
+    )
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == "Too many requests. Please try again later."
+    assert response.headers["Retry-After"] == "120"
+
+
 # password verification
 def test_create_user_password_hash(client, db_session):
     client.post(

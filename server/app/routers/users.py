@@ -63,6 +63,15 @@ def revoke_user_sessions(db: Session, user_id: int) -> None:
     "/",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(
+            rate_limit_dependency(
+                scope="register",
+                limit=5,
+                window_seconds=900,
+            )
+        )
+    ],
 )
 def create_user(user: UserCreate, db: Session = Depends(get_db)):
     existing_user = (
