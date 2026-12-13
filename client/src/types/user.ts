@@ -5,9 +5,20 @@ export interface User {
   email: string
 }
 
+// Represents a recently played track displayed on a public music profile.
+export interface RecentTrack {
+  title: string
+  artist: string
+  album: string | null
+  album_image_url: string | null
+  artist_image_url: string | null
+  played_at: string
+}
+
 // Represents the user information visible on a public music profile.
 export interface PublicProfile {
   username: string
+  recent_tracks: RecentTrack[]
 }
 
 // Represents the tokens and expiration times returned after authentication.

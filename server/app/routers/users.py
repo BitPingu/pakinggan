@@ -34,6 +34,7 @@ from app.schemas.user import (
     PasswordResetRequest,
     PasswordResetResponse,
     PublicProfileResponse,
+    PublicRecentTrackResponse,
     RefreshRequest,
     TokenResponse,
     UserCreate,
@@ -41,6 +42,7 @@ from app.schemas.user import (
     UsernameChangeRequest,
     UserResponse,
 )
+from app.services.listening_history import get_recent_listening_history
 
 # Defines the API endpoints for user registration and authentication.
 router = APIRouter(prefix="/api/users", tags=["Users"])
@@ -772,12 +774,39 @@ def change_username(
 # Retrieves a user's public music profile by username.
 @router.get("/{username}", response_model=PublicProfileResponse)
 def get_public_profile(username: str, db: Session = Depends(get_db)):
+    # Retrieves the user associated with the requested username.
     user = db.query(User).filter(User.username == username).first()
 
+    # Returns a 404 response if the user does not exist.
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Public profile not found.",
         )
 
-    return user
+    # Retrieves the user's five most recently played tracks.
+    recent_history = get_recent_listening_history(
+        db=db,
+        user_id=user.id,
+    )
+
+    # Converts listening-history records into public profile track responses.
+    recent_tracks = [
+        PublicRecentTrackResponse(
+            title=history.track.title,
+            artist=history.track.artist.name,
+            album=history.track.album.title if history.track.album else None,
+            album_image_url=(
+                history.track.album.image_url if history.track.album else None
+            ),
+            artist_image_url=history.track.artist.image_url,
+            played_at=history.played_at,
+        )
+        for history in recent_history
+    ]
+
+    # Returns only the information intended to be publicly visible.
+    return PublicProfileResponse(
+        username=user.username,
+        recent_tracks=recent_tracks,
+    )

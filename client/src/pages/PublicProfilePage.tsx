@@ -15,24 +15,12 @@ const favouriteArtists = [
   { id: 3, name: 'Artist Three', description: 'Favourite artist' },
 ]
 
-const recentTracks = [
-  { id: 1, title: 'Track One', artist: 'Artist One', album: 'Album One' },
-  { id: 2, title: 'Track Two', artist: 'Artist Two', album: 'Album Two' },
-  { id: 3, title: 'Track Three', artist: 'Artist Three', album: 'Album Three' },
-]
-
 const favouriteAlbums = [
   { id: 1, title: 'Album One', artist: 'Artist One' },
   { id: 2, title: 'Album Two', artist: 'Artist Two' },
   { id: 3, title: 'Album Three', artist: 'Artist Three' },
   { id: 4, title: 'Album Four', artist: 'Artist Four' },
 ]
-
-const lastListenedTrack = {
-  title: 'Track One',
-  artist: 'Artist One',
-  album: 'Album One',
-}
 
 // Displays a public music profile.
 function PublicProfilePage() {
@@ -95,6 +83,8 @@ function PublicProfilePage() {
     )
   }
 
+  const lastListenedTrack = profile.recent_tracks[0] ?? null
+
   return (
     <main className="public-profile-page">
       {/* Public profile navigation */}
@@ -144,17 +134,35 @@ function PublicProfilePage() {
             <span className="public-profile-eyebrow">LAST LISTENED</span>
           </div>
 
-          <div className="public-profile-listening-track">
-            <div className="public-profile-listening-art">
-              <Disc3 size={40} aria-hidden="true" />
-            </div>
+          {lastListenedTrack ? (
+            <div className="public-profile-listening-track">
+              <div className="public-profile-listening-art">
+                {lastListenedTrack.album_image_url ? (
+                  <img
+                    src={lastListenedTrack.album_image_url}
+                    alt={`${lastListenedTrack.album ?? lastListenedTrack.title} artwork`}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <Disc3 size={40} aria-hidden="true" />
+                )}
+              </div>
 
-            <div className="public-profile-listening-info">
-              <h2>{lastListenedTrack.title}</h2>
-              <p>{lastListenedTrack.artist}</p>
-              <span>{lastListenedTrack.album}</span>
+              <div className="public-profile-listening-info">
+                <h2>{lastListenedTrack.title}</h2>
+                <p>{lastListenedTrack.artist}</p>
+                {lastListenedTrack.album && (
+                  <span>{lastListenedTrack.album}</span>
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <p>No listening history yet.</p>
+          )}
         </section>
 
         {/* Recently played tracks */}
@@ -162,20 +170,41 @@ function PublicProfilePage() {
           <h2>Recently Played</h2>
 
           <div className="public-profile-track-list">
-            {recentTracks.map((track) => (
-              <article className="public-profile-track" key={track.id}>
-                <div className="public-profile-track-art">
-                  <Disc3 size={22} aria-hidden="true" />
-                </div>
+            {profile.recent_tracks.length > 0 ? (
+              profile.recent_tracks.map((track) => (
+                <article
+                  className="public-profile-track"
+                  key={`${track.title}-${track.artist}-${track.played_at}`}
+                >
+                  <div className="public-profile-track-art">
+                    {track.album_image_url ? (
+                      <img
+                        src={track.album_image_url}
+                        alt={`${track.album ?? track.title} artwork`}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                    ) : (
+                      <Disc3 size={22} aria-hidden="true" />
+                    )}
+                  </div>
 
-                <div className="public-profile-track-info">
-                  <h3>{track.title}</h3>
-                  <p>
-                    {track.artist} · {track.album}
-                  </p>
-                </div>
-              </article>
-            ))}
+                  <div className="public-profile-track-info">
+                    <h3>{track.title}</h3>
+                    <p>
+                      {track.album
+                        ? `${track.artist} · ${track.album}`
+                        : track.artist}
+                    </p>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <p>No recently played tracks.</p>
+            )}
           </div>
         </section>
 
