@@ -1,0 +1,158 @@
+/* Personal collection */
+
+.collection-section {
+  margin-top: 32px;
+}
+
+/* Collection category tabs */
+
+.collection-tabs {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #292930;
+  overflow-x: auto;
+}
+
+.collection-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #9696a2;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.collection-tab:hover {
+  background: #202027;
+  color: #f5f5f5;
+}
+
+.collection-tab.active {
+  border-color: #3b3154;
+  background: #292238;
+  color: #c4b5fd;
+}
+
+.collection-tab span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #292930;
+  color: #b4b4bf;
+  font-size: 12px;
+}
+
+.collection-tab.active span {
+  background: #40345d;
+  color: #ddd6fe;
+}
+
+/* Collection content */
+
+.collection-content {
+  margin-top: 28px;
+}
+
+/* Remove buttons */
+
+.collection-remove-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #292930;
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.collection-remove-button:hover:not(:disabled) {
+  background: #3a292e;
+}
+
+.collection-remove-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Prevent button text selection */
+
+.collection-tab,
+.collection-remove-button {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Responsive layout */
+
+@media (max-width: 600px) {
+  .collection-tabs {
+    gap: 4px;
+  }
+
+  .collection-tab {
+    flex: 1;
+    gap: 6px;
+    padding: 10px;
+    font-size: 13px;
+  }
+}
+
+/* Save buttons */
+
+.collection-save-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #a78bfa;
+  color: #101014;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.collection-save-button:hover:not(:disabled) {
+  background: #c4b5fd;
+}
+
+.collection-save-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Saved indicator */
+
+.collection-saved-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4ade80;
+  font-size: 12px;
+  font-weight: 500;
+}

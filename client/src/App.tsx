@@ -6,6 +6,7 @@ import EmptyState from './components/EmptyState/EmptyState'
 import { useAuth } from './hooks/useAuth'
 import DashboardPage from './pages/DashboardPage'
 import ExplorePage from './pages/ExplorePage'
+import MyCollectionPage from './pages/MyCollectionPage'
 import ArtistsPage from './pages/ArtistsPage'
 import AlbumsPage from './pages/AlbumsPage'
 import TracksPage from './pages/TracksPage'
@@ -168,8 +169,8 @@ function App() {
           <Route path="/albums" element={<AlbumsPage />} />
           <Route path="/tracks" element={<TracksPage />} />
 
-          {/* Personal music library */}
-          <Route path="/library" element={<ArtistsPage />} />
+          {/* Personal music collection */}
+          <Route path="/library" element={<MyCollectionPage />} />
 
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/history" element={<ListeningHistoryPage />} />
