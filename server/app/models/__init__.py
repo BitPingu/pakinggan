@@ -1,5 +1,14 @@
 from app.models.album import Album as Album
 from app.models.artist import Artist as Artist
+from app.models.collection_associations import (
+    user_albums as user_albums,
+)
+from app.models.collection_associations import (
+    user_artists as user_artists,
+)
+from app.models.collection_associations import (
+    user_tracks as user_tracks,
+)
 from app.models.genre import Genre as Genre
 from app.models.genre_associations import (
     album_genres as album_genres,

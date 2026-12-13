@@ -5,6 +5,7 @@ import AppLayout from './components/AppLayout/AppLayout'
 import EmptyState from './components/EmptyState/EmptyState'
 import { useAuth } from './hooks/useAuth'
 import DashboardPage from './pages/DashboardPage'
+import ExplorePage from './pages/ExplorePage'
 import ArtistsPage from './pages/ArtistsPage'
 import AlbumsPage from './pages/AlbumsPage'
 import TracksPage from './pages/TracksPage'
@@ -160,9 +161,16 @@ function App() {
         {/* Protected application pages */}
         <Route element={<ProtectedLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+
+          {/* Shared music catalogue */}
+          <Route path="/explore" element={<ExplorePage />} />
           <Route path="/artists" element={<ArtistsPage />} />
           <Route path="/albums" element={<AlbumsPage />} />
           <Route path="/tracks" element={<TracksPage />} />
+
+          {/* Personal music library */}
+          <Route path="/library" element={<ArtistsPage />} />
+
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/history" element={<ListeningHistoryPage />} />
           <Route path="/now-playing" element={<NowPlayingPage />} />

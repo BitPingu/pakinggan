@@ -1,8 +1,10 @@
 import {
   Menu,
+  Compass,
   Disc3,
   History,
   LayoutDashboard,
+  Library,
   LogOut,
   Music,
   Music2,
@@ -26,12 +28,17 @@ const navigationSections = [
     items: [{ label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' }],
   },
   {
-    heading: 'LIBRARY',
+    heading: 'EXPLORE',
     items: [
+      { label: 'All Music', icon: Compass, path: '/explore' },
       { label: 'Artists', icon: Users, path: '/artists' },
       { label: 'Albums', icon: Disc3, path: '/albums' },
       { label: 'Tracks', icon: Music2, path: '/tracks' },
     ],
+  },
+  {
+    heading: 'MY LIBRARY',
+    items: [{ label: 'My Collection', icon: Library, path: '/library' }],
   },
   {
     heading: 'LISTENING',
@@ -91,7 +98,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 <NavLink
                   key={item.label}
                   to={item.path}
-                  end={item.path === '/dashboard'}
+                  end
                   className={({ isActive }) =>
                     `nav-item ${isActive ? 'active' : ''}`
                   }

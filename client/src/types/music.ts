@@ -16,5 +16,6 @@ export interface Track {
   id: number
   title: string
   duration: number | null
-  album_id: number
+  artist_id: number
+  album_id: number | null
 }

@@ -248,7 +248,7 @@ function PublicProfilePage() {
         </div>
       </div>
 
-      <footer className="public-profile-footer">Pakingan mo na!</footer>
+      <footer className="public-profile-footer">Pakinggan mo na!</footer>
     </main>
   )
 }
