@@ -125,20 +125,18 @@ function PublicProfilePage() {
       {/* Public profile card */}
       <div className="public-profile-card">
         {/* Profile header */}
-        <section className="public-profile-header">
+        <header className="public-profile-header">
+          <span className="public-profile-eyebrow">MUSIC PROFILE</span>
+
           <div className="public-profile-avatar">
             {profile.username.charAt(0).toUpperCase()}
           </div>
 
           <div className="public-profile-info">
-            <span className="public-profile-eyebrow">MUSIC PROFILE</span>
             <h1>{profile.username}</h1>
             <p className="public-profile-username">@{profile.username}</p>
-            <p className="public-profile-bio">
-              A little space for the music I enjoy.
-            </p>
           </div>
-        </section>
+        </header>
 
         {/* Last listened track */}
         <section className="public-profile-listening">
@@ -156,23 +154,6 @@ function PublicProfilePage() {
               <p>{lastListenedTrack.artist}</p>
               <span>{lastListenedTrack.album}</span>
             </div>
-          </div>
-        </section>
-
-        {/* Favourite artists */}
-        <section className="public-profile-section">
-          <h2>Favourite Artists</h2>
-
-          <div className="public-profile-artist-grid">
-            {favouriteArtists.map((artist) => (
-              <article className="public-profile-artist-card" key={artist.id}>
-                <div className="public-profile-art-placeholder">
-                  <Music2 size={28} aria-hidden="true" />
-                </div>
-                <h3>{artist.name}</h3>
-                <p>{artist.description}</p>
-              </article>
-            ))}
           </div>
         </section>
 
@@ -198,25 +179,47 @@ function PublicProfilePage() {
           </div>
         </section>
 
-        {/* Favourite albums */}
-        <section className="public-profile-section">
-          <h2>Favourite Albums</h2>
+        {/* Favourite music */}
+        <div className="public-profile-favourites">
+          {/* Favourite artists */}
+          <section className="public-profile-section">
+            <h2>Favourite Artists</h2>
+            <div className="public-profile-artist-grid">
+              {favouriteArtists.slice(0, 3).map((artist) => (
+                <article className="public-profile-artist-card" key={artist.id}>
+                  <div className="public-profile-art-placeholder">
+                    <Music2 size={20} aria-hidden="true" />
+                  </div>
+                  <div className="public-profile-favourite-info">
+                    <h3>{artist.name}</h3>
+                    <p>{artist.description}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
 
-          <div className="public-profile-album-grid">
-            {favouriteAlbums.map((album) => (
-              <article className="public-profile-album-card" key={album.id}>
-                <div className="public-profile-album-art">
-                  <Disc3 size={36} aria-hidden="true" />
-                </div>
-                <h3>{album.title}</h3>
-                <p>{album.artist}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+          {/* Favourite albums */}
+          <section className="public-profile-section">
+            <h2>Favourite Albums</h2>
+            <div className="public-profile-album-grid">
+              {favouriteAlbums.slice(0, 3).map((album) => (
+                <article className="public-profile-album-card" key={album.id}>
+                  <div className="public-profile-album-art">
+                    <Disc3 size={20} aria-hidden="true" />
+                  </div>
+                  <div className="public-profile-favourite-info">
+                    <h3>{album.title}</h3>
+                    <p>{album.artist}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
 
-      <footer className="public-profile-footer">Pakinggan mo na!</footer>
+      <footer className="public-profile-footer">Pakingan mo na!</footer>
     </main>
   )
 }

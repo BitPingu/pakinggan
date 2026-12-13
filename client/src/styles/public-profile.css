@@ -87,9 +87,11 @@
 
 .public-profile-header {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   padding: 24px;
+  text-align: center;
 }
 
 .public-profile-avatar {
@@ -108,6 +110,7 @@
 
 .public-profile-info {
   min-width: 0;
+  width: 100%;
 }
 
 .public-profile-eyebrow {
@@ -119,7 +122,7 @@
 
 .public-profile-info h1 {
   overflow-wrap: anywhere;
-  margin: 6px 0 4px;
+  margin: 0 0 4px;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.6px;
@@ -129,13 +132,6 @@
   margin: 0;
   color: #a78bfa;
   font-size: 14px;
-}
-
-.public-profile-bio {
-  margin: 12px 0 0;
-  color: #c4c4ce;
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 /* Last listened track */
@@ -207,55 +203,87 @@
   padding: 0 24px;
 }
 
-.public-profile-section:last-child {
-  padding-bottom: 24px;
-}
-
 .public-profile-section > h2 {
   margin: 0 0 12px;
   font-size: 16px;
   font-weight: 600;
 }
 
-/* Favourite artists */
+/* Favourite music */
 
-.public-profile-artist-grid {
+.public-profile-favourites {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+  padding: 0 24px 24px;
 }
 
-.public-profile-artist-card {
+.public-profile-favourites .public-profile-section {
   min-width: 0;
-  padding: 10px;
-  border: 1px solid #292930;
+  margin-top: 0;
+  padding: 16px;
+  border: 1px solid #393044;
+  border-radius: 12px;
+  background: #22212a;
+}
+
+.public-profile-favourites .public-profile-section > h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Favourite artists and albums */
+
+.public-profile-artist-grid,
+.public-profile-album-grid {
+  overflow: hidden;
+  border: 1px solid #393044;
   border-radius: 10px;
   background: #1d1d24;
 }
 
-.public-profile-art-placeholder {
+.public-profile-artist-card,
+.public-profile-album-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.public-profile-artist-card + .public-profile-artist-card,
+.public-profile-album-card + .public-profile-album-card {
+  border-top: 1px solid #292930;
+}
+
+.public-profile-art-placeholder,
+.public-profile-album-art {
   display: grid;
-  width: 100%;
-  aspect-ratio: 1;
-  max-height: 120px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   place-items: center;
   border-radius: 8px;
-  background: #22212a;
+  background: #302842;
   color: #a78bfa;
 }
 
-.public-profile-artist-card h3,
-.public-profile-album-card h3 {
+.public-profile-favourite-info {
+  min-width: 0;
+}
+
+.public-profile-favourite-info h3 {
   overflow: hidden;
-  margin: 8px 0 4px;
+  margin: 0 0 4px;
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.public-profile-artist-card p,
-.public-profile-album-card p {
+.public-profile-favourite-info p {
   overflow: hidden;
   margin: 0;
   color: #9696a2;
@@ -317,29 +345,6 @@
   white-space: nowrap;
 }
 
-/* Favourite albums */
-
-.public-profile-album-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.public-profile-album-card {
-  min-width: 0;
-}
-
-.public-profile-album-art {
-  display: grid;
-  width: 100%;
-  aspect-ratio: 1;
-  place-items: center;
-  border: 1px solid #292930;
-  border-radius: 10px;
-  background: #1d1d24;
-  color: #a78bfa;
-}
-
 /* Profile footer */
 
 .public-profile-footer {
@@ -354,10 +359,6 @@
 @media (max-width: 800px) {
   .public-profile-page {
     padding: 24px 20px 28px;
-  }
-
-  .public-profile-album-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -383,11 +384,6 @@
     min-height: 36px;
     padding: 0 12px;
     font-size: 12px;
-  }
-
-  .public-profile-header {
-    gap: 14px;
-    padding: 18px;
   }
 
   .public-profile-avatar {
@@ -423,21 +419,14 @@
     padding: 0 12px;
   }
 
-  .public-profile-section:last-child {
-    padding-bottom: 18px;
+  .public-profile-favourites {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 0 12px 18px;
   }
 
-  .public-profile-artist-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .public-profile-artist-card {
-    padding: 10px;
-  }
-
-  .public-profile-album-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+  .public-profile-favourites .public-profile-section {
+    padding: 14px;
   }
 
   .public-profile-track {
