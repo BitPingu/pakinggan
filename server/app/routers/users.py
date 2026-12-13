@@ -33,6 +33,7 @@ from app.schemas.user import (
     PasswordChangeRequest,
     PasswordResetRequest,
     PasswordResetResponse,
+    PublicProfileResponse,
     RefreshRequest,
     TokenResponse,
     UserCreate,
@@ -766,3 +767,17 @@ def change_username(
         )
 
     return {"message": "Your username has been changed successfully."}
+
+
+# Retrieves a user's public music profile by username.
+@router.get("/{username}", response_model=PublicProfileResponse)
+def get_public_profile(username: str, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.username == username).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Public profile not found.",
+        )
+
+    return user

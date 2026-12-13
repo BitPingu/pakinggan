@@ -1,0 +1,33 @@
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: #f5f5f5;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  text-decoration: none;
+}
+
+.app-brand:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #a78bfa;
+  outline-offset: 4px;
+}
+
+.app-brand-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #59477f;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #352d48, #24212e);
+  color: #c4b5fd;
+}
+
+.app-brand-name {
+  color: #f5f5f5;
+  white-space: nowrap;
+}

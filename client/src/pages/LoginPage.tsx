@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import EmptyState from '../components/EmptyState/EmptyState'
 import { ApiError } from '../api/request'
+import Brand from '../components/Brand/Brand'
 
 // Allows users to authenticate with their pakinggan account.
 function LoginPage() {
@@ -45,50 +46,50 @@ function LoginPage() {
 
   return (
     <main className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <Link to="/" className="login-home-link">
-          ← Back to home
-        </Link>
-        <h1>Welcome back</h1>
-        <p className="login-description">Log in to your pakinggan account.</p>
+      <div className="login-container">
+        <Brand />
+        <form className="login-form" onSubmit={handleSubmit}>
+          <h1>Welcome back</h1>
+          <p className="login-description">Log in to your pakinggan account.</p>
 
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          autoComplete="username"
-          required
-        />
+          <label htmlFor="username">Username</label>
+          <input
+            id="username"
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            required
+          />
 
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-        />
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            required
+          />
 
-        <div className="forgot-password-link">
-          <Link to="/forgot-password">Forgot password?</Link>
-        </div>
+          <div className="forgot-password-link">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </div>
 
-        {error && <p className="form-error">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={isSubmitting || !username.trim() || !password}
-        >
-          {isSubmitting ? 'Logging in...' : 'Log in'}
-        </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || !username.trim() || !password}
+          >
+            {isSubmitting ? 'Logging in...' : 'Log in'}
+          </button>
 
-        <p className="login-description">
-          Don't have an account? <Link to="/register">Create an account</Link>
-        </p>
-      </form>
+          <p className="login-description">
+            Don't have an account? <Link to="/register">Create an account</Link>
+          </p>
+        </form>
+      </div>
     </main>
   )
 }

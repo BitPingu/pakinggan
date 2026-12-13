@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { ApiError } from '../api/request'
+import Brand from '../components/Brand/Brand'
 
 // Allows users to create a pakinggan account.
 function RegisterPage() {
@@ -63,71 +64,73 @@ function RegisterPage() {
 
   return (
     <main className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <Link to="/" className="login-home-link">
-          ← Back to home
-        </Link>
-        <h1>Create an account</h1>
-        <p className="login-description">Sign up for your pakinggan account.</p>
+      <div className="login-container">
+        <Brand />
+        <form className="login-form" onSubmit={handleSubmit}>
+          <h1>Create an account</h1>
+          <p className="login-description">
+            Sign up for your pakinggan account.
+          </p>
 
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          autoComplete="username"
-          required
-        />
+          <label htmlFor="username">Username</label>
+          <input
+            id="username"
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            required
+          />
 
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          autoComplete="email"
-          required
-        />
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
 
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="new-password"
-          required
-        />
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            required
+          />
 
-        <label htmlFor="confirm-password">Confirm password</label>
-        <input
-          id="confirm-password"
-          type="password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          autoComplete="new-password"
-          required
-        />
+          <label htmlFor="confirm-password">Confirm password</label>
+          <input
+            id="confirm-password"
+            type="password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            autoComplete="new-password"
+            required
+          />
 
-        {error && <p className="form-error">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={
-            isSubmitting ||
-            !username.trim() ||
-            !email.trim() ||
-            !confirmPassword
-          }
-        >
-          {isSubmitting ? 'Creating account...' : 'Create account'}
-        </button>
+          <button
+            type="submit"
+            disabled={
+              isSubmitting ||
+              !username.trim() ||
+              !email.trim() ||
+              !confirmPassword
+            }
+          >
+            {isSubmitting ? 'Creating account...' : 'Create account'}
+          </button>
 
-        <p className="login-description">
-          Already have an account? <Link to="/login">Log in</Link>
-        </p>
-      </form>
+          <p className="login-description">
+            Already have an account? <Link to="/login">Log in</Link>
+          </p>
+        </form>
+      </div>
     </main>
   )
 }

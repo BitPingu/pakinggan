@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { forgotPassword } from '../api/auth'
+import Brand from '../components/Brand/Brand'
 
 // Allows users to request a password-reset email.
 function ForgotPasswordPage() {
@@ -28,37 +29,37 @@ function ForgotPasswordPage() {
 
   return (
     <main className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <Link to="/" className="login-home-link">
-          ← Back to home
-        </Link>
-        <h1>Forgot password?</h1>
-        <p className="login-description">
-          Enter the email address associated with your account. If an account
-          exists, we'll send you a link to reset your password.
-        </p>
+      <div className="login-container">
+        <Brand />
+        <form className="login-form" onSubmit={handleSubmit}>
+          <h1>Forgot password?</h1>
+          <p className="login-description">
+            Enter the email address associated with your account. If an account
+            exists, we'll send you a link to reset your password.
+          </p>
 
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          autoComplete="email"
-          required
-        />
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
 
-        {message && <p className="login-description">{message}</p>}
-        {error && <p className="form-error">{error}</p>}
+          {message && <p className="login-description">{message}</p>}
+          {error && <p className="form-error">{error}</p>}
 
-        <button type="submit" disabled={isSubmitting || !email.trim()}>
-          {isSubmitting ? 'Sending...' : 'Send reset link'}
-        </button>
+          <button type="submit" disabled={isSubmitting || !email.trim()}>
+            {isSubmitting ? 'Sending...' : 'Send reset link'}
+          </button>
 
-        <p className="login-description">
-          Remember your password? <Link to="/login">Log in</Link>
-        </p>
-      </form>
+          <p className="login-description">
+            Remember your password? <Link to="/login">Log in</Link>
+          </p>
+        </form>
+      </div>
     </main>
   )
 }

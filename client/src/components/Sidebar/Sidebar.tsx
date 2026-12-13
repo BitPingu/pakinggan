@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import Brand from '../Brand/Brand'
 import './Sidebar.css'
 
 interface SidebarProps {
@@ -64,12 +65,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       {/* Application branding */}
       <div className="sidebar-brand">
-        <Link to="/" className="sidebar-brand-link" aria-label="home">
-          <span className="brand-icon">
-            <Music2 size={19} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="brand-name">pakinggan</span>
-        </Link>
+        <Brand />
         <button
           className="sidebar-toggle"
           type="button"
@@ -119,7 +115,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
       {/* User profile section */}
       <div className="sidebar-bottom">
         <Link
-          to={`/${user?.username}`}
+          to={`/user/${user?.username}`}
           className="profile-link"
           aria-label="View public profile"
           title="View public profile"

@@ -17,6 +17,7 @@ import ListeningHistoryPage from './pages/ListeningHistoryPage'
 import NowPlayingPage from './pages/NowPlayingPage'
 import LandingPage from './pages/LandingPage'
 import PublicProfilePage from './pages/PublicProfilePage'
+import NotFoundPage from './pages/NotFoundPage'
 import './App.css'
 
 // Warns the user when their session is close to expiring from inactivity.
@@ -168,13 +169,10 @@ function App() {
         </Route>
 
         {/* Public music profiles */}
-        <Route path="/:username" element={<PublicProfilePage />} />
+        <Route path="/user/:username" element={<PublicProfilePage />} />
 
-        {/* Redirect unknown URLs */}
-        <Route
-          path="*"
-          element={<Navigate to={user ? '/dashboard' : '/'} replace />}
-        />
+        {/* Display a not-found page for unknown routes */}
+        <Route path="*" element={<NotFoundPage type="page" />} />
       </Routes>
     </>
   )

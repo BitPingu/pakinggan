@@ -31,6 +31,11 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Defines the user information visible on a public music profile.
+class PublicProfileResponse(BaseModel):
+    username: str
+
+
 # Validates the username and password submitted during login.
 class UserLogin(BaseModel):
     username: str = Field(min_length=1, max_length=50)

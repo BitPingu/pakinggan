@@ -5,6 +5,11 @@ export interface User {
   email: string
 }
 
+// Represents the user information visible on a public music profile.
+export interface PublicProfile {
+  username: string
+}
+
 // Represents the tokens and expiration times returned after authentication.
 export interface TokenResponse {
   access_token: string
