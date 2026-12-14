@@ -111,6 +111,7 @@ function AlbumsPage() {
                   key={album.id}
                   title={album.title}
                   subtitle={artist?.name ?? 'Unknown artist'}
+                  imageUrl={album.image_url}
                   icon={Disc3}
                   isSaved={saved}
                   action={

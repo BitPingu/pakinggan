@@ -126,6 +126,7 @@ function TracksPage() {
                   subtitle={`${album?.title ?? 'Unknown album'} · ${
                     artist?.name ?? 'Unknown artist'
                   } · ${formatDuration(track.duration)}`}
+                  imageUrl={album?.image_url}
                   icon={Music2}
                   isSaved={saved}
                   action={

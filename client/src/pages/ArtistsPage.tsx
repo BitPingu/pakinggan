@@ -106,6 +106,7 @@ function ArtistsPage() {
                   key={artist.id}
                   title={artist.name}
                   subtitle="Artist"
+                  imageUrl={artist.image_url}
                   icon={Users}
                   isSaved={saved}
                   action={
