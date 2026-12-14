@@ -7,6 +7,7 @@ interface HistoryCardProps {
   playedAt: string
   icon: LucideIcon
   action?: ReactNode
+  isSaved?: boolean
 }
 
 // Displays a listening history entry with its playback date and actions.
@@ -16,9 +17,10 @@ function HistoryCard({
   playedAt,
   icon: Icon,
   action,
+  isSaved = false,
 }: HistoryCardProps) {
   return (
-    <div className="history-card">
+    <div className={`history-card${isSaved ? ' saved' : ''}`}>
       {/* Displays artwork or a placeholder icon. */}
       <div className="history-card-artwork">
         <Icon size={28} />

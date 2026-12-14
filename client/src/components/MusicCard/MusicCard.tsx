@@ -7,6 +7,7 @@ interface MusicCardProps {
   imageUrl?: string | null
   icon: LucideIcon
   action?: ReactNode
+  isSaved?: boolean
 }
 
 // Displays a reusable card for an artist, album, or track.
@@ -16,9 +17,10 @@ function MusicCard({
   imageUrl,
   icon: Icon,
   action,
+  isSaved = false,
 }: MusicCardProps) {
   return (
-    <div className="music-card">
+    <div className={`music-card${isSaved ? ' saved' : ''}`}>
       {/* Displays artwork or a placeholder icon */}
       <div className="music-card-artwork">
         {imageUrl ? <img src={imageUrl} alt="" /> : <Icon size={28} />}

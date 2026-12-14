@@ -297,6 +297,7 @@ function ListeningHistoryPage() {
                     }${duration ? ` · ${duration}` : ''}`}
                     playedAt={formatPlayedAt(entry.played_at)}
                     icon={Music2}
+                    isSaved={!!isSaved}
                     action={
                       <CollectionButton
                         isSaved={!!isSaved}

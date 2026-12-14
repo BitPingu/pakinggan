@@ -90,6 +90,16 @@
   background: #1c1a24;
 }
 
+.music-card.saved {
+  border-color: #365b46;
+  background: #19231e;
+}
+
+.music-card.saved:hover {
+  border-color: #477557;
+  background: #1d2a22;
+}
+
 /* Music artwork */
 
 .music-card-artwork {
@@ -177,6 +187,16 @@
 .history-card:hover {
   border-color: #3b3154;
   background: #1c1a24;
+}
+
+.history-card.saved {
+  border-color: #365b46;
+  background: #19231e;
+}
+
+.history-card.saved:hover {
+  border-color: #477557;
+  background: #1d2a22;
 }
 
 .history-card-artwork {
@@ -276,10 +296,11 @@
 }
 
 .collection-icon-button.saved {
-  color: #c4b5fd;
+  color: #81b995;
 }
 
 .collection-icon-button.saved:hover:not(:disabled) {
+  border-color: #654047;
   background: #3a292e;
   color: #f87171;
 }

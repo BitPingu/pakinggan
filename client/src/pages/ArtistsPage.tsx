@@ -107,6 +107,7 @@ function ArtistsPage() {
                   title={artist.name}
                   subtitle="Artist"
                   icon={Users}
+                  isSaved={saved}
                   action={
                     <CollectionButton
                       isSaved={saved}

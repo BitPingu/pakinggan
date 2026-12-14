@@ -127,6 +127,7 @@ function TracksPage() {
                     artist?.name ?? 'Unknown artist'
                   } · ${formatDuration(track.duration)}`}
                   icon={Music2}
+                  isSaved={saved}
                   action={
                     <CollectionButton
                       isSaved={saved}

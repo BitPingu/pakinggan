@@ -112,6 +112,7 @@ function AlbumsPage() {
                   title={album.title}
                   subtitle={artist?.name ?? 'Unknown artist'}
                   icon={Disc3}
+                  isSaved={saved}
                   action={
                     <CollectionButton
                       isSaved={saved}
