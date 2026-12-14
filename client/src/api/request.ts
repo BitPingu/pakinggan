@@ -77,7 +77,9 @@ export async function apiRequest<T>(
   const requiresAuthentication = auth || Boolean(token)
 
   // Use the explicitly supplied token or the current in-memory token.
-  const initialToken = token ?? getAccessToken()
+  const initialToken = requiresAuthentication
+    ? (token ?? getAccessToken())
+    : null
 
   // Send the initial request.
   let response = await sendRequest(path, requestOptions, initialToken)
