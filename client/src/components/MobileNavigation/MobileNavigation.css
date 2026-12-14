@@ -51,6 +51,7 @@
 
 .mobile-navigation a.active,
 .mobile-navigation button.active {
+  background: #292535;
   color: #c4b5fd;
 }
 

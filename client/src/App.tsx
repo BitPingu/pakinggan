@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import LibraryProvider from './context/LibraryContext'
 import AppLayout from './components/AppLayout/AppLayout'
 import AppLoadingScreen from './components/AppLoadingScreen/AppLoadingScreen'
+import ScrollToTop from './components/ScrollToTop/ScrollToTop'
 import SessionRestoreError from './components/SessionRestoreError/SessionRestoreError'
 import { useAuth } from './hooks/useAuth'
 import DashboardPage from './pages/DashboardPage'
@@ -114,6 +115,7 @@ function App() {
 
   return (
     <>
+      <ScrollToTop />
       <SessionExpiryNotice />
       <Routes>
         {/* Public landing page */}

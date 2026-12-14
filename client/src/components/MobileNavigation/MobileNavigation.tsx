@@ -11,7 +11,7 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import './MobileNavigation.css'
 
@@ -60,31 +60,25 @@ function MobileNavigation() {
       {isMoreOpen && (
         <div className="mobile-more-menu">
           <nav aria-label="Additional navigation">
-            <Link to="/" onClick={closeMoreMenu}>
+            <NavLink to="/" end onClick={closeMoreMenu}>
               <House size={18} aria-hidden="true" />
               Home
-            </Link>
+            </NavLink>
 
             <NavLink to="/history" onClick={closeMoreMenu}>
               <History size={18} aria-hidden="true" />
               History
             </NavLink>
 
-            <Link to={`/user/${user?.username}`} onClick={closeMoreMenu}>
+            <NavLink to={`/user/${user?.username}`} onClick={closeMoreMenu}>
               <Users size={18} aria-hidden="true" />
               Profile
-            </Link>
+            </NavLink>
 
-            <button
-              type="button"
-              onClick={() => {
-                closeMoreMenu()
-                navigate('/settings')
-              }}
-            >
+            <NavLink to="/settings" onClick={closeMoreMenu}>
               <Settings size={18} aria-hidden="true" />
               Settings
-            </button>
+            </NavLink>
 
             <button type="button" onClick={handleLogout}>
               <LogOut size={18} aria-hidden="true" />
