@@ -287,6 +287,7 @@ function ListeningHistoryPage() {
                     }${duration ? ` · ${duration}` : ''}`}
                     playedAt={formatPlayedAt(entry.played_at)}
                     icon={Music2}
+                    imageUrl={entry.track.album?.image_url}
                     isSaved={!!isSaved}
                     action={
                       <CollectionButton

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import './HistoryCard.css'
 
 interface HistoryCardProps {
   title: string
   subtitle: string
   playedAt: string
   icon: LucideIcon
+  imageUrl?: string | null
   action?: ReactNode
   isSaved?: boolean
 }
@@ -16,6 +18,7 @@ function HistoryCard({
   subtitle,
   playedAt,
   icon: Icon,
+  imageUrl,
   action,
   isSaved = false,
 }: HistoryCardProps) {
@@ -23,7 +26,7 @@ function HistoryCard({
     <div className={`history-card${isSaved ? ' saved' : ''}`}>
       {/* Displays artwork or a placeholder icon. */}
       <div className="history-card-artwork">
-        <Icon size={28} />
+        {imageUrl ? <img src={imageUrl} alt="" /> : <Icon size={28} />}
       </div>
 
       {/* Displays the track information. */}

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import LibraryProvider from './context/LibraryContext'
 import AppLayout from './components/AppLayout/AppLayout'
-import EmptyState from './components/EmptyState/EmptyState'
+import AppLoadingScreen from './components/AppLoadingScreen/AppLoadingScreen'
+import SessionRestoreError from './components/SessionRestoreError/SessionRestoreError'
 import { useAuth } from './hooks/useAuth'
 import DashboardPage from './pages/DashboardPage'
 import ExplorePage from './pages/ExplorePage'
@@ -83,11 +84,7 @@ function ProtectedLayout() {
   const { user, isLoading } = useAuth()
 
   if (isLoading) {
-    return (
-      <div className="app-loading-screen">
-        <EmptyState message="Getting your music ready..." loading />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   if (!user) {
@@ -105,27 +102,14 @@ function ProtectedLayout() {
 
 // Defines the application's routes and page components.
 function App() {
-  const { user, isLoading, restoreError, retrySessionRestore } = useAuth()
+  const { user, isLoading, restoreError } = useAuth()
 
   if (isLoading) {
-    return (
-      <div className="app-loading-screen">
-        <EmptyState message="Getting your music ready..." loading />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   if (restoreError) {
-    return (
-      <div className="empty-state">
-        <h3>Unable to restore your session</h3>
-        <p>
-          The server may be temporarily unavailable. Check your connection and
-          try again.
-        </p>
-        <button onClick={retrySessionRestore}>Try Again</button>
-      </div>
-    )
+    return <SessionRestoreError />
   }
 
   return (

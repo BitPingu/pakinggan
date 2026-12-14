@@ -1,0 +1,87 @@
+.session-restore-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #111116;
+}
+
+.session-restore-error-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+}
+
+.session-restore-error-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 24px;
+  border: 1px solid #44365f;
+  border-radius: 50%;
+  background: #211b2e;
+  color: #a78bfa;
+}
+
+.session-restore-error-content h1 {
+  margin: 0;
+  color: #f5f5f5;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.session-restore-error-content p {
+  margin: 14px 0 0;
+  color: #9696a2;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.session-restore-error-actions {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.session-restore-error-actions button {
+  width: 100%;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #a78bfa;
+  color: #17141f;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.session-restore-error-actions button:hover {
+  background: #b9a4fc;
+}
+
+.session-restore-error-actions .session-restore-error-secondary {
+  border-color: #38343f;
+  background: transparent;
+  color: #c4c0ce;
+}
+
+.session-restore-error-actions .session-restore-error-secondary:hover {
+  background: #1c1a24;
+}
+
+@media (max-width: 480px) {
+  .session-restore-error-content h1 {
+    font-size: 21px;
+  }
+}

@@ -382,6 +382,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRestoreAttempt((attempt) => attempt + 1)
   }
 
+  // Dismisses the session restoration error so the user can return to login.
+  function dismissRestoreError() {
+    setRestoreError(false)
+  }
+
   // Authenticates the user and stores the refresh session.
   async function login(username: string, password: string) {
     // Starts a new authentication generation.
@@ -510,6 +515,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         restoreError,
         retrySessionRestore,
+        dismissRestoreError,
         login,
         register,
         changePassword,

@@ -15,6 +15,7 @@ class ListeningHistoryArtist(BaseModel):
 class ListeningHistoryAlbum(BaseModel):
     id: int
     title: str
+    image_url: str | None
 
     model_config = ConfigDict(from_attributes=True)
 

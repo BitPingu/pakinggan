@@ -8,6 +8,7 @@ export interface ListeningHistoryArtist {
 export interface ListeningHistoryAlbum {
   id: number
   title: string
+  image_url: string | null
 }
 
 // Represents the track information returned with a listening-history entry.

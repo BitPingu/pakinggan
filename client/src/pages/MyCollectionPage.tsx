@@ -200,6 +200,7 @@ function MyCollectionPage() {
                       key={artist.id}
                       title={artist.name}
                       subtitle="Artist"
+                      imageUrl={artist.image_url}
                       icon={Users}
                       isSaved
                       action={
@@ -230,6 +231,7 @@ function MyCollectionPage() {
                       key={album.id}
                       title={album.title}
                       subtitle={artist?.name ?? 'Unknown artist'}
+                      imageUrl={album.image_url}
                       icon={Disc3}
                       isSaved
                       action={
@@ -268,6 +270,7 @@ function MyCollectionPage() {
                       subtitle={`${album?.title ?? 'Unknown album'} · ${
                         artist?.name ?? 'Unknown artist'
                       }${duration ? ` · ${duration}` : ''}`}
+                      imageUrl={album?.image_url}
                       icon={Music2}
                       isSaved
                       action={
