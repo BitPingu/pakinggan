@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
 import CollectionButton from '../components/CollectionButton/CollectionButton'
+import MusicCard from '../components/MusicCard/MusicCard'
 import '../styles/collection.css'
 
 // Displays the albums available in the shared music catalogue.
@@ -106,22 +107,19 @@ function AlbumsPage() {
               const isProcessing = processingAlbumId === album.id
 
               return (
-                <div className="stat-card" key={album.id}>
-                  {/* Display the album title and artist */}
-                  <h3>{album.title}</h3>
-                  <span className="album-card-artist">
-                    {artist?.name ?? 'Unknown artist'}
-                  </span>
-
-                  {/* Saves or removes the album from the personal collection */}
-                  <div className="library-card-actions">
+                <MusicCard
+                  key={album.id}
+                  title={album.title}
+                  subtitle={artist?.name ?? 'Unknown artist'}
+                  icon={Disc3}
+                  action={
                     <CollectionButton
                       isSaved={saved}
                       isLoading={isCollectionLoading || isProcessing}
                       onClick={() => handleCollectionToggle(album)}
                     />
-                  </div>
-                </div>
+                  }
+                />
               )
             })}
           </div>

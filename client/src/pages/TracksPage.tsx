@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
 import CollectionButton from '../components/CollectionButton/CollectionButton'
+import MusicCard from '../components/MusicCard/MusicCard'
 import '../styles/collection.css'
 
 // Displays the tracks available in the shared music catalogue.
@@ -119,25 +120,21 @@ function TracksPage() {
               const isProcessing = processingTrackId === track.id
 
               return (
-                <div className="stat-card" key={track.id}>
-                  {/* Display the track title and metadata */}
-                  <h3>{track.title}</h3>
-                  <span className="album-card-artist">
-                    {album?.title ?? 'Unknown album'}
-                    {artist ? ` · ${artist.name}` : ''}
-                    {' · '}
-                    {formatDuration(track.duration)}
-                  </span>
-
-                  {/* Saves or removes the track from the personal collection */}
-                  <div className="library-card-actions">
+                <MusicCard
+                  key={track.id}
+                  title={track.title}
+                  subtitle={`${album?.title ?? 'Unknown album'} · ${
+                    artist?.name ?? 'Unknown artist'
+                  } · ${formatDuration(track.duration)}`}
+                  icon={Music2}
+                  action={
                     <CollectionButton
                       isSaved={saved}
                       isLoading={isCollectionLoading || isProcessing}
                       onClick={() => handleCollectionToggle(track)}
                     />
-                  </div>
-                </div>
+                  }
+                />
               )
             })}
           </div>

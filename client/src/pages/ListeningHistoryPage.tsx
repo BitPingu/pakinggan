@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { History } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { History, Music2 } from 'lucide-react'
+
 import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import CollectionButton from '../components/CollectionButton/CollectionButton'
+import HistoryCard from '../components/HistoryCard/HistoryCard'
+
 import {
   getListeningHistory,
   syncListeningHistory,
@@ -286,31 +289,22 @@ function ListeningHistoryPage() {
                 const isUpdating = updatingTrackId === entry.track.id
 
                 return (
-                  <div className="history-entry" key={entry.id}>
-                    {/* Displays the track information. */}
-                    <div className="history-entry-info">
-                      <h3>{entry.track.title}</h3>
-
-                      <p>
-                        {entry.track.artist.name}
-                        {entry.track.album && ` · ${entry.track.album.title}`}
-                        {duration && ` · ${duration}`}
-                      </p>
-                    </div>
-
-                    <div className="history-entry-actions">
-                      {/* Displays when the track was played. */}
-                      <span className="history-entry-date">
-                        {formatPlayedAt(entry.played_at)}
-                      </span>
-
+                  <HistoryCard
+                    key={entry.id}
+                    title={entry.track.title}
+                    subtitle={`${entry.track.artist.name}${
+                      entry.track.album ? ` · ${entry.track.album.title}` : ''
+                    }${duration ? ` · ${duration}` : ''}`}
+                    playedAt={formatPlayedAt(entry.played_at)}
+                    icon={Music2}
+                    action={
                       <CollectionButton
                         isSaved={!!isSaved}
                         isLoading={isCollectionLoading || isUpdating}
                         onClick={() => handleCollectionToggle(entry)}
                       />
-                    </div>
-                  </div>
+                    }
+                  />
                 )
               })}
             </div>

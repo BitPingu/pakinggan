@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+
+interface HistoryCardProps {
+  title: string
+  subtitle: string
+  playedAt: string
+  icon: LucideIcon
+  action?: ReactNode
+}
+
+// Displays a listening history entry with its playback date and actions.
+function HistoryCard({
+  title,
+  subtitle,
+  playedAt,
+  icon: Icon,
+  action,
+}: HistoryCardProps) {
+  return (
+    <div className="history-card">
+      {/* Displays artwork or a placeholder icon. */}
+      <div className="history-card-artwork">
+        <Icon size={28} />
+      </div>
+
+      {/* Displays the track information. */}
+      <div className="history-card-info">
+        <h3 className="history-card-title">{title}</h3>
+        <p className="history-card-subtitle">{subtitle}</p>
+      </div>
+
+      {/* Displays the playback date and optional actions. */}
+      <div className="history-card-actions">
+        <span className="history-card-date">{playedAt}</span>
+        {action}
+      </div>
+    </div>
+  )
+}
+
+export default HistoryCard
