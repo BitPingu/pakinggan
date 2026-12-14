@@ -13,11 +13,6 @@ body,
   background: #101014;
 }
 
-/* Prevent overscroll background from appearing */
-html {
-  overscroll-behavior: none;
-}
-
 /* Body defaults */
 body {
   margin: 0;

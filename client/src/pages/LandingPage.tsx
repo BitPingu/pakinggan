@@ -145,7 +145,13 @@ function LandingPage() {
 
       {/* Displays the landing page footer and copyright information. */}
       <footer className="landing-footer">
-        <span>© {new Date().getFullYear()} Gavin Eugenio</span>
+        <a
+          href="https://gavin-eugenio.onrender.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          © {new Date().getFullYear()} Gavin Eugenio
+        </a>
         <span>Pakinggan mo na!</span>
       </footer>
     </main>

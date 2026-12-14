@@ -1,8 +1,10 @@
 # pakinggan
 
-pakinggan is a music tracking and discovery platform that helps users organize their personal music library, track listening activity, and discover their listening preferences. It also provides a space for users to curate and share their music taste through personalized public profiles, allowing others to explore their collections and discover new music.
+pakinggan is a music tracking and discovery platform that helps users organize their personal music library, track listening activity, and discover their listening preferences. It also provides a space for users to share their music taste through personalized profiles, allowing others to explore their collections and discover new music.
 
 Inspired by my interest in music, the project aims to make it easier for people to express their musical identity, share the music they love, and connect with others through music discovery.
+
+_Pakinggan mo na!_
 
 ## Features
 
