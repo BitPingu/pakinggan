@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Check, Music2, Plus, X } from 'lucide-react'
+import { Music2 } from 'lucide-react'
 import { useLibrary } from '../hooks/useLibrary'
 import { useCollection } from '../hooks/useCollection'
 import type { Track } from '../types/music'
 import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
+import CollectionButton from '../components/CollectionButton/CollectionButton'
 import '../styles/collection.css'
 
 // Displays the tracks available in the shared music catalogue.
@@ -128,32 +129,13 @@ function TracksPage() {
                     {formatDuration(track.duration)}
                   </span>
 
-                  {/* Save or remove the track from the personal collection */}
+                  {/* Saves or removes the track from the personal collection */}
                   <div className="library-card-actions">
-                    <button
-                      className={
-                        saved
-                          ? 'collection-remove-button'
-                          : 'collection-save-button'
-                      }
+                    <CollectionButton
+                      isSaved={saved}
+                      isLoading={isCollectionLoading || isProcessing}
                       onClick={() => handleCollectionToggle(track)}
-                      disabled={isCollectionLoading || isProcessing}
-                      aria-label={
-                        saved
-                          ? `Remove ${track.title} from collection`
-                          : `Save ${track.title} to collection`
-                      }
-                    >
-                      {saved ? <X size={16} /> : <Plus size={16} />}
-                      {isProcessing ? 'Updating…' : saved ? 'Remove' : 'Save'}
-                    </button>
-
-                    {saved && (
-                      <span className="collection-saved-indicator">
-                        <Check size={14} />
-                        Saved
-                      </span>
-                    )}
+                    />
                   </div>
                 </div>
               )

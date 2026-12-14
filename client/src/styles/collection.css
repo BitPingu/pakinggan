@@ -69,29 +69,43 @@
   margin-top: 28px;
 }
 
-/* Remove buttons */
+/* Collection icon buttons */
 
-.collection-remove-button {
+.collection-icon-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: none;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #292930;
-  color: #f87171;
-  font-size: 13px;
-  font-weight: 600;
+  background: transparent;
+  color: #9696a2;
   cursor: pointer;
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
-.collection-remove-button:hover:not(:disabled) {
+.collection-icon-button:hover:not(:disabled) {
+  border-color: #3b3154;
+  background: #292238;
+  color: #c4b5fd;
+}
+
+.collection-icon-button.saved {
+  color: #c4b5fd;
+}
+
+.collection-icon-button.saved:hover:not(:disabled) {
   background: #3a292e;
+  color: #f87171;
 }
 
-.collection-remove-button:disabled {
+.collection-icon-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -99,9 +113,20 @@
 /* Prevent button text selection */
 
 .collection-tab,
-.collection-remove-button {
+.collection-icon-button {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Saved indicator */
+
+.collection-saved-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4ade80;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* Responsive layout */
@@ -117,42 +142,4 @@
     padding: 10px;
     font-size: 13px;
   }
-}
-
-/* Save buttons */
-
-.collection-save-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 8px;
-  background: #a78bfa;
-  color: #101014;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.collection-save-button:hover:not(:disabled) {
-  background: #c4b5fd;
-}
-
-.collection-save-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Saved indicator */
-
-.collection-saved-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #4ade80;
-  font-size: 12px;
-  font-weight: 500;
 }

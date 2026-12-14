@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Check, Disc3, Plus, X } from 'lucide-react'
+import { Disc3 } from 'lucide-react'
 import { useLibrary } from '../hooks/useLibrary'
 import { useCollection } from '../hooks/useCollection'
 import type { Album } from '../types/music'
 import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
+import CollectionButton from '../components/CollectionButton/CollectionButton'
 import '../styles/collection.css'
 
 // Displays the albums available in the shared music catalogue.
@@ -59,7 +60,7 @@ function AlbumsPage() {
       <PageHeader
         eyebrow="EXPLORE"
         title="Albums"
-        description="Discover albums in the pakingan music catalogue."
+        description="Discover albums in the pakinggan music catalogue."
       />
 
       <section className="library-section">
@@ -112,32 +113,13 @@ function AlbumsPage() {
                     {artist?.name ?? 'Unknown artist'}
                   </span>
 
-                  {/* Save or remove the album from the personal collection */}
+                  {/* Saves or removes the album from the personal collection */}
                   <div className="library-card-actions">
-                    <button
-                      className={
-                        saved
-                          ? 'collection-remove-button'
-                          : 'collection-save-button'
-                      }
+                    <CollectionButton
+                      isSaved={saved}
+                      isLoading={isCollectionLoading || isProcessing}
                       onClick={() => handleCollectionToggle(album)}
-                      disabled={isCollectionLoading || isProcessing}
-                      aria-label={
-                        saved
-                          ? `Remove ${album.title} from collection`
-                          : `Save ${album.title} to collection`
-                      }
-                    >
-                      {saved ? <X size={16} /> : <Plus size={16} />}
-                      {isProcessing ? 'Updating…' : saved ? 'Remove' : 'Save'}
-                    </button>
-
-                    {saved && (
-                      <span className="collection-saved-indicator">
-                        <Check size={14} />
-                        Saved
-                      </span>
-                    )}
+                    />
                   </div>
                 </div>
               )
