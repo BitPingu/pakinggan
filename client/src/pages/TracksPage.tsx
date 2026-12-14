@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
 import CollectionButton from '../components/CollectionButton/CollectionButton'
 import MusicCard from '../components/MusicCard/MusicCard'
+import formatDuration from '../utils/formatDuration'
 import '../styles/collection.css'
 
 // Displays the tracks available in the shared music catalogue.
@@ -53,16 +54,6 @@ function TracksPage() {
     } finally {
       setProcessingTrackId(null)
     }
-  }
-
-  // Formats a track duration as minutes and seconds.
-  function formatDuration(duration: number | null) {
-    if (duration === null) return 'Unknown duration'
-
-    const minutes = Math.floor(duration / 60)
-    const seconds = String(duration % 60).padStart(2, '0')
-
-    return `${minutes}:${seconds}`
   }
 
   return (
@@ -116,6 +107,7 @@ function TracksPage() {
                 (currentArtist) => currentArtist.id === album?.artist_id,
               )
 
+              const duration = formatDuration(track.duration)
               const saved = isSaved(track.id)
               const isProcessing = processingTrackId === track.id
 
@@ -125,7 +117,7 @@ function TracksPage() {
                   title={track.title}
                   subtitle={`${album?.title ?? 'Unknown album'} · ${
                     artist?.name ?? 'Unknown artist'
-                  } · ${formatDuration(track.duration)}`}
+                  }${duration ? ` · ${duration}` : ''}`}
                   imageUrl={album?.image_url}
                   icon={Music2}
                   isSaved={saved}

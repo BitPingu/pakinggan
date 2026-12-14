@@ -8,6 +8,17 @@ function LandingPage() {
   // Retrieves authentication state and the logout function.
   const { user, isLoading, logout } = useAuth()
 
+  // Confirms logout before clearing the session.
+  function handleLogout() {
+    const confirmed = window.confirm(
+      'Are you sure you want to log out of your account?',
+    )
+
+    if (confirmed) {
+      logout()
+    }
+  }
+
   return (
     <main className="landing-page">
       {/* Provides navigation based on the user's authentication state. */}
@@ -20,7 +31,11 @@ function LandingPage() {
               <Link to="/dashboard" className="landing-signup">
                 Dashboard
               </Link>
-              <button type="button" className="landing-login" onClick={logout}>
+              <button
+                type="button"
+                className="landing-login"
+                onClick={handleLogout}
+              >
                 Log out
               </button>
             </>

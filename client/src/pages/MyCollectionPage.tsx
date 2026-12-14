@@ -7,6 +7,7 @@ import MusicCard from '../components/MusicCard/MusicCard'
 import CollectionButton from '../components/CollectionButton/CollectionButton'
 import { useCollection } from '../hooks/useCollection'
 import { useLibrary } from '../hooks/useLibrary'
+import formatDuration from '../utils/formatDuration'
 import '../styles/collection.css'
 
 // Defines the categories available in a user's personal collection.
@@ -55,16 +56,6 @@ function MyCollectionPage() {
     }
   }
 
-  // Formats a track duration as minutes and seconds.
-  function formatDuration(duration: number | null) {
-    if (duration === null) return 'Unknown duration'
-
-    const minutes = Math.floor(duration / 60)
-    const seconds = String(duration % 60).padStart(2, '0')
-
-    return `${minutes}:${seconds}`
-  }
-
   // Gets the number of saved items in each collection category.
   const counts = {
     artists: collection.artists.length,
@@ -98,7 +89,7 @@ function MyCollectionPage() {
     <>
       {/* Page heading */}
       <PageHeader
-        eyebrow="MY LIBRARY"
+        eyebrow="LIBRARY"
         title="My Collection"
         description="Your personal collection of saved artists, albums, and tracks."
       />
@@ -266,6 +257,8 @@ function MyCollectionPage() {
                   const artist = artists.find(
                     (currentArtist) => currentArtist.id === track.artist_id,
                   )
+
+                  const duration = formatDuration(track.duration)
                   const isRemoving = removingItem === `track-${track.id}`
 
                   return (
@@ -274,7 +267,7 @@ function MyCollectionPage() {
                       title={track.title}
                       subtitle={`${album?.title ?? 'Unknown album'} · ${
                         artist?.name ?? 'Unknown artist'
-                      } · ${formatDuration(track.duration)}`}
+                      }${duration ? ` · ${duration}` : ''}`}
                       icon={Music2}
                       isSaved
                       action={

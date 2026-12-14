@@ -37,7 +37,7 @@ const navigationSections = [
     ],
   },
   {
-    heading: 'MY LIBRARY',
+    heading: 'LIBRARY',
     items: [{ label: 'My Collection', icon: Library, path: '/library' }],
   },
   {

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "client:dev": "npm run dev --prefix client",
-    "server:dev": "cd server && uv run fastapi dev app/main.py",
+    "server:dev": "cd server && uv run fastapi dev app/main.py --host 0.0.0.0",
     "dev": "npm run client:dev",
     "format": "prettier --write . && cd server && uv run ruff check --fix . && uv run ruff format .",
     "format:check": "prettier --check . && cd server && uv run ruff format --check .",

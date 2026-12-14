@@ -15,6 +15,7 @@ import { getLastFMStatus } from '../api/lastfm'
 import { useCollection } from '../hooks/useCollection'
 import type { Track } from '../types/music'
 import type { ListeningHistoryEntry } from '../types/listening-history'
+import formatDuration from '../utils/formatDuration'
 
 const PAGE_SIZE = 20
 
@@ -27,17 +28,6 @@ function formatPlayedAt(timestamp: string) {
     hour: 'numeric',
     minute: '2-digit',
   })
-}
-
-// Formats a track duration in milliseconds as minutes and seconds.
-function formatDuration(duration: number | null) {
-  if (duration === null) return null
-
-  const totalSeconds = Math.floor(duration / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = String(totalSeconds % 60).padStart(2, '0')
-
-  return `${minutes}:${seconds}`
 }
 
 // Displays the user's listening history.
@@ -245,7 +235,7 @@ function ListeningHistoryPage() {
       <div className="history-header">
         <div className="history-header-top">
           <PageHeader
-            eyebrow="YOUR LISTENING"
+            eyebrow="LISTENING"
             title="Listening History"
             description="Look back on the music you've been listening to."
           />

@@ -5,6 +5,7 @@
   isolation: isolate;
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -135,6 +136,10 @@
 /* Responsive layout */
 
 @media (max-width: 500px) {
+  .not-found-page {
+    padding: 32px 20px;
+  }
+
   .not-found-icon {
     width: 96px;
     height: 96px;

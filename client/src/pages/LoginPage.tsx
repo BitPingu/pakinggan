@@ -45,12 +45,12 @@ function LoginPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="login-container">
+    <main className="auth-page">
+      <div className="auth-container">
         <Brand />
-        <form className="login-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={handleSubmit}>
           <h1>Welcome back</h1>
-          <p className="login-description">Log in to your pakinggan account.</p>
+          <p className="auth-description">Log in to your pakinggan account.</p>
 
           <label htmlFor="username">Username</label>
           <input
@@ -85,7 +85,7 @@ function LoginPage() {
             {isSubmitting ? 'Logging in...' : 'Log in'}
           </button>
 
-          <p className="login-description">
+          <p className="auth-description">
             Don't have an account? <Link to="/register">Create an account</Link>
           </p>
         </form>

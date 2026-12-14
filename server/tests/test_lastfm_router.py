@@ -7,6 +7,7 @@ import httpx
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.config import settings
 from app.models.lastfm_connection import LastFMConnection
 from app.models.oauth_state import OAuthState
 from app.schemas.album import AlbumResponse
@@ -58,7 +59,10 @@ def test_connect_lastfm(client, user, db_session):
 
     callback_url = mock_auth_url.call_args.args[0]
 
-    assert callback_url.startswith("http://localhost:8000/api/lastfm/callback?state=")
+    expected_callback_url = (
+        f"{str(settings.BACKEND_URL).rstrip('/')}/api/lastfm/callback?state="
+    )
+    assert callback_url.startswith(expected_callback_url)
 
     # Verifies that the authorization state is stored as a hash.
     state = callback_url.split("state=", 1)[1]

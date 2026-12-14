@@ -1,0 +1,142 @@
+.mobile-navigation,
+.mobile-more-menu,
+.mobile-more-backdrop {
+  display: none;
+}
+
+/* Mobile navigation */
+
+.mobile-navigation {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: none;
+  justify-content: space-around;
+  align-items: center;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #292930;
+  background: #17171d;
+}
+
+.mobile-navigation a,
+.mobile-navigation button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #858590;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.mobile-navigation a:hover,
+.mobile-navigation button:hover {
+  color: #ded8f5;
+}
+
+.mobile-navigation a.active,
+.mobile-navigation button.active {
+  color: #c4b5fd;
+}
+
+.mobile-navigation a:focus-visible,
+.mobile-navigation button:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+/* More menu */
+
+.mobile-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  border: none;
+  background: rgb(0 0 0 / 45%);
+}
+
+.mobile-more-menu {
+  position: fixed;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 19;
+  width: min(240px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid #292930;
+  border-radius: 12px;
+  background: #1d1c24;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 35%);
+}
+
+.mobile-more-menu nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-more-menu a,
+.mobile-more-menu nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #a5a5b0;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.mobile-more-menu a:hover,
+.mobile-more-menu nav button:hover {
+  background: #292535;
+  color: #ded8f5;
+}
+
+.mobile-more-menu a.active {
+  background: #292535;
+  color: #c4b5fd;
+}
+
+.mobile-more-menu a:focus-visible,
+.mobile-more-menu nav button:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .mobile-navigation {
+    display: flex;
+  }
+
+  .mobile-more-menu {
+    display: block;
+  }
+
+  .mobile-more-backdrop {
+    display: block;
+  }
+}

@@ -301,7 +301,7 @@ function DashboardPage() {
     <>
       {/* Dashboard page heading */}
       <PageHeader
-        eyebrow="YOUR MUSIC"
+        eyebrow="OVERVIEW"
         title="Dashboard"
         description="Your listening activity, all in one place."
       />

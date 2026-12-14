@@ -67,7 +67,7 @@ function NowPlayingPage() {
 
       {/* Now Playing page heading */}
       <PageHeader
-        eyebrow="YOUR MUSIC"
+        eyebrow="LISTENING"
         title="Now Playing"
         description="Discover more about the music you're listening to."
       />

@@ -28,12 +28,12 @@ function ForgotPasswordPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="login-container">
+    <main className="auth-page">
+      <div className="auth-container">
         <Brand />
-        <form className="login-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={handleSubmit}>
           <h1>Forgot password?</h1>
-          <p className="login-description">
+          <p className="auth-description">
             Enter the email address associated with your account. If an account
             exists, we'll send you a link to reset your password.
           </p>
@@ -48,14 +48,14 @@ function ForgotPasswordPage() {
             required
           />
 
-          {message && <p className="login-description">{message}</p>}
+          {message && <p className="auth-description">{message}</p>}
           {error && <p className="form-error">{error}</p>}
 
           <button type="submit" disabled={isSubmitting || !email.trim()}>
             {isSubmitting ? 'Sending...' : 'Send reset link'}
           </button>
 
-          <p className="login-description">
+          <p className="auth-description">
             Remember your password? <Link to="/login">Log in</Link>
           </p>
         </form>

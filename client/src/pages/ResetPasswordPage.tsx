@@ -50,12 +50,12 @@ function ResetPasswordPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="login-container">
+    <main className="auth-page">
+      <div className="auth-container">
         <Brand />
-        <form className="login-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={handleSubmit}>
           <h1>Reset password</h1>
-          <p className="login-description">
+          <p className="auth-description">
             Enter a new password for your pakinggan account.
           </p>
 
@@ -83,7 +83,7 @@ function ResetPasswordPage() {
             </>
           )}
 
-          {message && <p className="login-description">{message}</p>}
+          {message && <p className="auth-description">{message}</p>}
           {error && <p className="form-error">{error}</p>}
 
           {!message && (
@@ -95,7 +95,7 @@ function ResetPasswordPage() {
             </button>
           )}
 
-          <p className="login-description">
+          <p className="auth-description">
             <Link to="/login">Back to login</Link>
           </p>
         </form>

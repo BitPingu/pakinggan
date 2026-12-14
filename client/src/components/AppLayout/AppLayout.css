@@ -22,8 +22,21 @@
 }
 
 /* Responsive layout */
-@media (max-width: 600px) {
+@media (min-width: 601px) and (max-width: 1024px) {
   .main-content {
+    padding: 36px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    display: none;
+  }
+
+  .main-content,
+  .app-layout.sidebar-collapsed .main-content {
+    margin-left: 0;
     padding: 28px 20px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
   }
 }

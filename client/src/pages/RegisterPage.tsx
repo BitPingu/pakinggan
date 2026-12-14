@@ -63,12 +63,12 @@ function RegisterPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="login-container">
+    <main className="auth-page">
+      <div className="auth-container">
         <Brand />
-        <form className="login-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={handleSubmit}>
           <h1>Create an account</h1>
-          <p className="login-description">
+          <p className="auth-description">
             Sign up for your pakinggan account.
           </p>
 
@@ -126,7 +126,7 @@ function RegisterPage() {
             {isSubmitting ? 'Creating account...' : 'Create account'}
           </button>
 
-          <p className="login-description">
+          <p className="auth-description">
             Already have an account? <Link to="/login">Log in</Link>
           </p>
         </form>
