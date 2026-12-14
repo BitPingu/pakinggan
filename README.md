@@ -6,12 +6,13 @@ Inspired by my interest in music, the project aims to make it easier for people 
 
 ## Features
 
-- User registration and authentication
-- Forgot-password and password-reset functionality
-- Music library management for artists, albums, and tracks
-- Listening history synchronization with Last.fm
-- Dashboard with listening statistics, including total tracks, artists, albums, listening time, and top artists
-- Recently played tracks and listening activity overview
+- User account creation and management
+- Dashboard with an overview of listening statistics
+- Personal music library for artists, albums, and tracks
+- Shared music catalogue for discovering and saving music
+- Listening history and now playing functionality
+- Last.fm integration for tracking listening activity and fetching music metadata
+- Public profiles for sharing music preferences
 
 ## Tech Stack
 
