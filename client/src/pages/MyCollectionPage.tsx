@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Disc3, Music2, Users, X } from 'lucide-react'
+import { Disc3, Music2, Users } from 'lucide-react'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
 import PageHeader from '../components/PageHeader/PageHeader'
+import MusicCard from '../components/MusicCard/MusicCard'
+import CollectionButton from '../components/CollectionButton/CollectionButton'
 import { useCollection } from '../hooks/useCollection'
 import { useLibrary } from '../hooks/useLibrary'
 import '../styles/collection.css'
@@ -199,28 +201,30 @@ function MyCollectionPage() {
             <div className="library-list">
               {/* Display saved artists */}
               {activeTab === 'artists' &&
-                collection.artists.map((artist) => (
-                  <div className="stat-card" key={artist.id}>
-                    <h3 className="artist-card-name">{artist.name}</h3>
-                    <div className="library-card-actions">
-                      <button
-                        className="collection-remove-button"
-                        onClick={() =>
-                          handleRemove(`artist-${artist.id}`, () =>
-                            removeArtist(artist.id),
-                          )
-                        }
-                        disabled={removingItem === `artist-${artist.id}`}
-                        aria-label={`Remove ${artist.name} from collection`}
-                      >
-                        <X size={16} />
-                        {removingItem === `artist-${artist.id}`
-                          ? 'Removing…'
-                          : 'Remove'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                collection.artists.map((artist) => {
+                  const isRemoving = removingItem === `artist-${artist.id}`
+
+                  return (
+                    <MusicCard
+                      key={artist.id}
+                      title={artist.name}
+                      subtitle="Artist"
+                      icon={Users}
+                      isSaved
+                      action={
+                        <CollectionButton
+                          isSaved
+                          isLoading={isRemoving}
+                          onClick={() =>
+                            handleRemove(`artist-${artist.id}`, () =>
+                              removeArtist(artist.id),
+                            )
+                          }
+                        />
+                      }
+                    />
+                  )
+                })}
 
               {/* Display saved albums */}
               {activeTab === 'albums' &&
@@ -228,31 +232,27 @@ function MyCollectionPage() {
                   const artist = artists.find(
                     (currentArtist) => currentArtist.id === album.artist_id,
                   )
+                  const isRemoving = removingItem === `album-${album.id}`
 
                   return (
-                    <div className="stat-card" key={album.id}>
-                      <h3>{album.title}</h3>
-                      <span className="album-card-artist">
-                        {artist?.name ?? 'Unknown artist'}
-                      </span>
-                      <div className="library-card-actions">
-                        <button
-                          className="collection-remove-button"
+                    <MusicCard
+                      key={album.id}
+                      title={album.title}
+                      subtitle={artist?.name ?? 'Unknown artist'}
+                      icon={Disc3}
+                      isSaved
+                      action={
+                        <CollectionButton
+                          isSaved
+                          isLoading={isRemoving}
                           onClick={() =>
                             handleRemove(`album-${album.id}`, () =>
                               removeAlbum(album.id),
                             )
                           }
-                          disabled={removingItem === `album-${album.id}`}
-                          aria-label={`Remove ${album.title} from collection`}
-                        >
-                          <X size={16} />
-                          {removingItem === `album-${album.id}`
-                            ? 'Removing…'
-                            : 'Remove'}
-                        </button>
-                      </div>
-                    </div>
+                        />
+                      }
+                    />
                   )
                 })}
 
@@ -264,36 +264,31 @@ function MyCollectionPage() {
                   )
 
                   const artist = artists.find(
-                    (currentArtist) => currentArtist.id === album?.artist_id,
+                    (currentArtist) => currentArtist.id === track.artist_id,
                   )
+                  const isRemoving = removingItem === `track-${track.id}`
 
                   return (
-                    <div className="stat-card" key={track.id}>
-                      <h3>{track.title}</h3>
-                      <span className="album-card-artist">
-                        {album?.title ?? 'Unknown album'}
-                        {artist ? ` · ${artist.name}` : ''}
-                        {' · '}
-                        {formatDuration(track.duration)}
-                      </span>
-                      <div className="library-card-actions">
-                        <button
-                          className="collection-remove-button"
+                    <MusicCard
+                      key={track.id}
+                      title={track.title}
+                      subtitle={`${album?.title ?? 'Unknown album'} · ${
+                        artist?.name ?? 'Unknown artist'
+                      } · ${formatDuration(track.duration)}`}
+                      icon={Music2}
+                      isSaved
+                      action={
+                        <CollectionButton
+                          isSaved
+                          isLoading={isRemoving}
                           onClick={() =>
                             handleRemove(`track-${track.id}`, () =>
                               removeTrack(track.id),
                             )
                           }
-                          disabled={removingItem === `track-${track.id}`}
-                          aria-label={`Remove ${track.title} from collection`}
-                        >
-                          <X size={16} />
-                          {removingItem === `track-${track.id}`
-                            ? 'Removing…'
-                            : 'Remove'}
-                        </button>
-                      </div>
-                    </div>
+                        />
+                      }
+                    />
                   )
                 })}
             </div>
