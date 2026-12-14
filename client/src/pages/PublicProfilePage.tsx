@@ -6,6 +6,7 @@ import type { PublicProfile } from '../types/user'
 import { useAuth } from '../hooks/useAuth'
 import { Disc3, Music2 } from 'lucide-react'
 import NotFoundPage from './NotFoundPage'
+import AppLoadingScreen from '../components/AppLoadingScreen/AppLoadingScreen'
 import Brand from '../components/Brand/Brand'
 
 // Temporary profile content for the public profile template.
@@ -64,11 +65,7 @@ function PublicProfilePage() {
   }
 
   if (loading) {
-    return (
-      <main className="public-profile-page">
-        <p>Loading profile...</p>
-      </main>
-    )
+    return <AppLoadingScreen message="Loading profile..." />
   }
 
   if (error === 'Public profile not found.' || (!error && !profile)) {

@@ -1,7 +1,13 @@
 import { Disc3 } from 'lucide-react'
 import './AppLoadingScreen.css'
 
-function AppLoadingScreen() {
+interface AppLoadingScreenProps {
+  message?: string
+}
+
+function AppLoadingScreen({
+  message = 'Getting your music ready...',
+}: AppLoadingScreenProps) {
   return (
     <main className="app-loading-screen">
       <div className="app-loading-content">
@@ -10,7 +16,7 @@ function AppLoadingScreen() {
           <h1>Loading...</h1>
         </div>
 
-        <p>Getting your music ready...</p>
+        <p>{message}</p>
 
         <div className="loading-bars" role="status" aria-label="Loading">
           <span />
