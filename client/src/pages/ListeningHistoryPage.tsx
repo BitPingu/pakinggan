@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
-import { History } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { History, Music2 } from 'lucide-react'
+
 import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
+import CollectionButton from '../components/CollectionButton/CollectionButton'
+import HistoryCard from '../components/HistoryCard/HistoryCard'
+
 import {
   getListeningHistory,
   syncListeningHistory,
 } from '../api/listening-history'
 import { getLastFMStatus } from '../api/lastfm'
+import { useCollection } from '../hooks/useCollection'
+import type { Track } from '../types/music'
 import type { ListeningHistoryEntry } from '../types/listening-history'
 
 const PAGE_SIZE = 20
@@ -37,6 +43,12 @@ function formatDuration(duration: number | null) {
 // Displays the user's listening history.
 function ListeningHistoryPage() {
   const location = useLocation()
+  const {
+    collection,
+    isLoading: isCollectionLoading,
+    addTrack,
+    removeTrack,
+  } = useCollection()
 
   // Stores the user's listening history entries.
   const [history, setHistory] = useState<ListeningHistoryEntry[]>([])
@@ -73,6 +85,12 @@ function ListeningHistoryPage() {
 
   // Stores an error from refreshing history after a successful sync.
   const [refreshError, setRefreshError] = useState<string | null>(null)
+
+  // Tracks which track is currently being added to or removed from the collection.
+  const [updatingTrackId, setUpdatingTrackId] = useState<number | null>(null)
+
+  // Stores an error from saving or removing a track.
+  const [collectionError, setCollectionError] = useState<string | null>(null)
 
   // Syncs Last.fm and fetches the user's listening history.
   useEffect(() => {
@@ -129,6 +147,37 @@ function ListeningHistoryPage() {
       isMounted = false
     }
   }, [location.key])
+
+  // Adds or removes a track from the user's collection.
+  async function handleCollectionToggle(entry: ListeningHistoryEntry) {
+    const trackId = entry.track.id
+    const isSaved = collection?.tracks.some((track) => track.id === trackId)
+
+    setUpdatingTrackId(trackId)
+    setCollectionError(null)
+
+    try {
+      if (isSaved) {
+        await removeTrack(trackId)
+      } else {
+        const track: Track = {
+          id: entry.track.id,
+          title: entry.track.title,
+          duration: entry.track.duration,
+          artist_id: entry.track.artist.id,
+          album_id: entry.track.album?.id ?? null,
+        }
+
+        await addTrack(track)
+      }
+    } catch {
+      setCollectionError(
+        `Unable to ${isSaved ? 'remove' : 'save'} track. Please try again.`,
+      )
+    } finally {
+      setUpdatingTrackId(null)
+    }
+  }
 
   // Fetches the next page of listening history.
   async function handleLoadMore() {
@@ -234,28 +283,34 @@ function ListeningHistoryPage() {
             <div className="history-list">
               {history.map((entry) => {
                 const duration = formatDuration(entry.track.duration)
+                const isSaved = collection?.tracks.some(
+                  (track) => track.id === entry.track.id,
+                )
+                const isUpdating = updatingTrackId === entry.track.id
 
                 return (
-                  <div className="history-entry" key={entry.id}>
-                    {/* Displays the track information. */}
-                    <div className="history-entry-info">
-                      <h3>{entry.track.title}</h3>
-
-                      <p>
-                        {entry.track.artist.name}
-                        {entry.track.album && ` · ${entry.track.album.title}`}
-                        {duration && ` · ${duration}`}
-                      </p>
-                    </div>
-
-                    {/* Displays when the track was played. */}
-                    <span className="history-entry-date">
-                      {formatPlayedAt(entry.played_at)}
-                    </span>
-                  </div>
+                  <HistoryCard
+                    key={entry.id}
+                    title={entry.track.title}
+                    subtitle={`${entry.track.artist.name}${
+                      entry.track.album ? ` · ${entry.track.album.title}` : ''
+                    }${duration ? ` · ${duration}` : ''}`}
+                    playedAt={formatPlayedAt(entry.played_at)}
+                    icon={Music2}
+                    isSaved={!!isSaved}
+                    action={
+                      <CollectionButton
+                        isSaved={!!isSaved}
+                        isLoading={isCollectionLoading || isUpdating}
+                        onClick={() => handleCollectionToggle(entry)}
+                      />
+                    }
+                  />
                 )
               })}
             </div>
+
+            {collectionError && <p className="form-error">{collectionError}</p>}
 
             {loadMoreError && <p className="form-error">{loadMoreError}</p>}
 

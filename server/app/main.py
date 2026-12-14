@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.database import engine
 from app.routers.albums import router as albums_router
 from app.routers.artists import router as artists_router
+from app.routers.collection import router as collection_router
 from app.routers.lastfm import router as lastfm_router
 from app.routers.listening_history import router as listening_history_router
 from app.routers.tracks import router as tracks_router
@@ -54,6 +55,7 @@ app.include_router(users_router)
 app.include_router(artists_router)
 app.include_router(albums_router)
 app.include_router(tracks_router)
+app.include_router(collection_router)
 app.include_router(lastfm_router)
 app.include_router(listening_history_router)
 

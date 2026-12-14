@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { resetPassword } from '../api/auth'
+import Brand from '../components/Brand/Brand'
 
 // Allows users to reset their password using an emailed token.
 function ResetPasswordPage() {
@@ -50,52 +51,55 @@ function ResetPasswordPage() {
 
   return (
     <main className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <h1>Reset password</h1>
-        <p className="login-description">
-          Enter a new password for your pakinggan account.
-        </p>
+      <div className="login-container">
+        <Brand />
+        <form className="login-form" onSubmit={handleSubmit}>
+          <h1>Reset password</h1>
+          <p className="login-description">
+            Enter a new password for your pakinggan account.
+          </p>
 
-        {!message && (
-          <>
-            <label htmlFor="password">New password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-              required
-            />
+          {!message && (
+            <>
+              <label htmlFor="password">New password</label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="new-password"
+                required
+              />
 
-            <label htmlFor="confirm-password">Confirm new password</label>
-            <input
-              id="confirm-password"
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              autoComplete="new-password"
-              required
-            />
-          </>
-        )}
+              <label htmlFor="confirm-password">Confirm new password</label>
+              <input
+                id="confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                autoComplete="new-password"
+                required
+              />
+            </>
+          )}
 
-        {message && <p className="login-description">{message}</p>}
-        {error && <p className="form-error">{error}</p>}
+          {message && <p className="login-description">{message}</p>}
+          {error && <p className="form-error">{error}</p>}
 
-        {!message && (
-          <button
-            type="submit"
-            disabled={isSubmitting || !password || !confirmPassword || !token}
-          >
-            {isSubmitting ? 'Resetting password...' : 'Reset password'}
-          </button>
-        )}
+          {!message && (
+            <button
+              type="submit"
+              disabled={isSubmitting || !password || !confirmPassword || !token}
+            >
+              {isSubmitting ? 'Resetting password...' : 'Reset password'}
+            </button>
+          )}
 
-        <p className="login-description">
-          <Link to="/login">Back to login</Link>
-        </p>
-      </form>
+          <p className="login-description">
+            <Link to="/login">Back to login</Link>
+          </p>
+        </form>
+      </div>
     </main>
   )
 }

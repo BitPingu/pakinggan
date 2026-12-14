@@ -1,8 +1,10 @@
 import {
   Menu,
+  Compass,
   Disc3,
   History,
   LayoutDashboard,
+  Library,
   LogOut,
   Music,
   Music2,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import Brand from '../Brand/Brand'
 import './Sidebar.css'
 
 interface SidebarProps {
@@ -25,12 +28,17 @@ const navigationSections = [
     items: [{ label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' }],
   },
   {
-    heading: 'LIBRARY',
+    heading: 'EXPLORE',
     items: [
+      { label: 'All Music', icon: Compass, path: '/explore' },
       { label: 'Artists', icon: Users, path: '/artists' },
       { label: 'Albums', icon: Disc3, path: '/albums' },
       { label: 'Tracks', icon: Music2, path: '/tracks' },
     ],
+  },
+  {
+    heading: 'MY LIBRARY',
+    items: [{ label: 'My Collection', icon: Library, path: '/library' }],
   },
   {
     heading: 'LISTENING',
@@ -64,12 +72,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       {/* Application branding */}
       <div className="sidebar-brand">
-        <Link to="/" className="sidebar-brand-link" aria-label="home">
-          <span className="brand-icon">
-            <Music2 size={19} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="brand-name">pakinggan</span>
-        </Link>
+        <Brand />
         <button
           className="sidebar-toggle"
           type="button"
@@ -95,7 +98,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 <NavLink
                   key={item.label}
                   to={item.path}
-                  end={item.path === '/dashboard'}
+                  end
                   className={({ isActive }) =>
                     `nav-item ${isActive ? 'active' : ''}`
                   }
@@ -118,14 +121,21 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
       {/* User profile section */}
       <div className="sidebar-bottom">
-        <div className="profile-avatar">
-          {user?.username.charAt(0).toUpperCase() ?? '?'}
-        </div>
+        <Link
+          to={`/user/${user?.username}`}
+          className="profile-link"
+          aria-label="View public profile"
+          title="View public profile"
+        >
+          <div className="profile-avatar">
+            {user?.username.charAt(0).toUpperCase() ?? '?'}
+          </div>
 
-        <div className="profile-info">
-          <span>{user?.username}</span>
-          <span className="profile-subtitle">Account</span>
-        </div>
+          <div className="profile-info">
+            <span>{user?.username}</span>
+            <span className="profile-subtitle">Profile</span>
+          </div>
+        </Link>
 
         <div className="profile-actions">
           <button

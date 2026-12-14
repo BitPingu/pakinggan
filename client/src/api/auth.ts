@@ -1,5 +1,10 @@
 import { apiRequest } from './request'
-import type { ActivityResponse, TokenResponse, User } from '../types/user'
+import type {
+  ActivityResponse,
+  PublicProfile,
+  TokenResponse,
+  User,
+} from '../types/user'
 
 interface PasswordResetResponse {
   message: string
@@ -62,6 +67,13 @@ export async function recordActivity(
 // Retrieves the authenticated user's profile.
 export async function getCurrentUser(token: string): Promise<User> {
   return apiRequest<User>('/api/users/me', { token })
+}
+
+// Retrieves a user's public music profile by username.
+export async function getPublicProfile(
+  username: string,
+): Promise<PublicProfile> {
+  return apiRequest<PublicProfile>(`/api/users/${encodeURIComponent(username)}`)
 }
 
 // Requests a password-reset email.

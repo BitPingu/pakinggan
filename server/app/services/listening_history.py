@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.lastfm import authenticated_api_request
 from app.models.album import Album
@@ -20,6 +20,29 @@ from app.services.music_metadata import resolve_track_metadata
 # Converts a Last.fm Unix timestamp into a timezone-aware datetime.
 def parse_lastfm_timestamp(timestamp: str) -> datetime:
     return datetime.fromtimestamp(int(timestamp), tz=timezone.utc)
+
+
+# Retrieves a user's most recently played tracks from listening history.
+def get_recent_listening_history(
+    db: Session,
+    user_id: int,
+    limit: int = 5,
+) -> list[ListeningHistory]:
+    # Retrieves listening-history records with their associated music metadata.
+    return (
+        db.query(ListeningHistory)
+        .options(
+            joinedload(ListeningHistory.track).joinedload(Track.artist),
+            joinedload(ListeningHistory.track).joinedload(Track.album),
+        )
+        .filter(ListeningHistory.user_id == user_id)
+        .order_by(
+            ListeningHistory.played_at.desc(),
+            ListeningHistory.id.desc(),
+        )
+        .limit(limit)
+        .all()
+    )
 
 
 # Imports recent listening history from Last.fm.

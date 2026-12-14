@@ -1,148 +1,57 @@
 import { useState } from 'react'
-import type { SubmitEvent } from 'react'
+import { Music2 } from 'lucide-react'
 import { useLibrary } from '../hooks/useLibrary'
+import { useCollection } from '../hooks/useCollection'
 import type { Track } from '../types/music'
 import PageHeader from '../components/PageHeader/PageHeader'
 import EmptyState from '../components/EmptyState/EmptyState'
 import LibrarySectionHeader from '../components/LibrarySectionHeader/LibrarySectionHeader'
-import { Music2, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import CollectionButton from '../components/CollectionButton/CollectionButton'
+import MusicCard from '../components/MusicCard/MusicCard'
+import '../styles/collection.css'
 
-// Displays and manages the tracks in the user's music library.
+// Displays the tracks available in the shared music catalogue.
 function TracksPage() {
+  const { tracks, albums, artists, isLoading, error } = useLibrary()
   const {
-    tracks,
-    albums,
-    artists,
-    isLoading,
-    error,
+    collection,
+    isLoading: isCollectionLoading,
     addTrack,
-    editTrack,
     removeTrack,
-  } = useLibrary()
+  } = useCollection()
 
-  const [trackTitle, setTrackTitle] = useState('')
-  const [trackDuration, setTrackDuration] = useState('')
-  const [selectedAlbumId, setSelectedAlbumId] = useState('')
-  const [isCreating, setIsCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
+  // Tracks the track currently being saved or removed.
+  const [processingTrackId, setProcessingTrackId] = useState<number | null>(
+    null,
+  )
 
-  const [editingTrackId, setEditingTrackId] = useState<number | null>(null)
-  const [editedTrackTitle, setEditedTrackTitle] = useState('')
-  const [editedTrackDuration, setEditedTrackDuration] = useState('')
-  const [editedAlbumId, setEditedAlbumId] = useState('')
-  const [isUpdating, setIsUpdating] = useState(false)
-  const [editError, setEditError] = useState<string | null>(null)
+  // Stores errors returned by collection actions.
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const [deletingTrackId, setDeletingTrackId] = useState<number | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Checks whether a track is already in the personal collection.
+  function isSaved(trackId: number) {
+    return collection.tracks.some((track) => track.id === trackId)
+  }
 
-  // Creates a new track through the backend.
-  async function handleCreateTrack(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const trimmedTitle = trackTitle.trim()
-
-    if (!trimmedTitle || !selectedAlbumId) return
-
-    const duration = trackDuration.trim() ? Number(trackDuration) : null
-
-    if (duration !== null && (!Number.isInteger(duration) || duration < 0)) {
-      setCreateError('Duration must be a non-negative whole number.')
-      return
-    }
-
-    setIsCreating(true)
-    setCreateError(null)
+  // Adds or removes a track from the personal collection.
+  async function handleCollectionToggle(track: Track) {
+    setProcessingTrackId(track.id)
+    setActionError(null)
 
     try {
-      // Add the new track to the shared collection.
-      await addTrack(trimmedTitle, duration, Number(selectedAlbumId))
-
-      setTrackTitle('')
-      setTrackDuration('')
-      setSelectedAlbumId('')
-    } catch {
-      setCreateError('Unable to create track. Please try again.')
-    } finally {
-      setIsCreating(false)
-    }
-  }
-
-  // Starts editing a track.
-  function handleEditClick(track: Track) {
-    setEditingTrackId(track.id)
-    setEditedTrackTitle(track.title)
-    setEditedTrackDuration(
-      track.duration === null ? '' : String(track.duration),
-    )
-    setEditedAlbumId(String(track.album_id))
-    setEditError(null)
-  }
-
-  // Cancels editing and clears the edit form.
-  function handleCancelEdit() {
-    setEditingTrackId(null)
-    setEditedTrackTitle('')
-    setEditedTrackDuration('')
-    setEditedAlbumId('')
-    setEditError(null)
-  }
-
-  // Saves the updated track through the backend.
-  async function handleUpdateTrack(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const trimmedTitle = editedTrackTitle.trim()
-
-    if (!trimmedTitle || !editedAlbumId || editingTrackId === null) return
-
-    const duration = editedTrackDuration.trim()
-      ? Number(editedTrackDuration)
-      : null
-
-    if (duration !== null && (!Number.isInteger(duration) || duration < 0)) {
-      setEditError('Duration must be a non-negative whole number.')
-      return
-    }
-
-    setIsUpdating(true)
-    setEditError(null)
-
-    try {
-      // Update the track in the shared collection.
-      await editTrack(
-        editingTrackId,
-        trimmedTitle,
-        duration,
-        Number(editedAlbumId),
+      if (isSaved(track.id)) {
+        await removeTrack(track.id)
+      } else {
+        await addTrack(track)
+      }
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update your collection.',
       )
-
-      handleCancelEdit()
-    } catch {
-      setEditError('Unable to update track. Please try again.')
     } finally {
-      setIsUpdating(false)
-    }
-  }
-
-  // Deletes a track through the backend.
-  async function handleDeleteTrack(track: Track) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${track.title}?`,
-    )
-
-    if (!confirmed) return
-
-    setDeletingTrackId(track.id)
-    setDeleteError(null)
-
-    try {
-      // Remove the track from the shared collection.
-      await removeTrack(track.id)
-    } catch {
-      setDeleteError('Unable to delete track. Please try again.')
-    } finally {
-      setDeletingTrackId(null)
+      setProcessingTrackId(null)
     }
   }
 
@@ -158,15 +67,16 @@ function TracksPage() {
 
   return (
     <>
+      {/* Page heading */}
       <PageHeader
-        eyebrow="YOUR LIBRARY"
+        eyebrow="EXPLORE"
         title="Tracks"
-        description="Explore and manage the tracks in your music library."
+        description="Discover tracks in the pakinggan music catalogue."
       />
 
       <section className="library-section">
         <LibrarySectionHeader
-          title="Your Tracks"
+          title="All Tracks"
           count={
             isLoading
               ? '…'
@@ -176,66 +86,14 @@ function TracksPage() {
           }
         />
 
-        <form onSubmit={handleCreateTrack} className="library-form">
-          <div className="library-form-controls">
-            <input
-              type="text"
-              placeholder="Enter track title..."
-              value={trackTitle}
-              onChange={(event) => setTrackTitle(event.target.value)}
-              disabled={isCreating}
-            />
+        {/* Displays collection action errors */}
+        {actionError && (
+          <p className="form-error" role="alert">
+            {actionError}
+          </p>
+        )}
 
-            <input
-              type="number"
-              min="0"
-              step="1"
-              placeholder="Duration (seconds, optional)"
-              value={trackDuration}
-              onChange={(event) => setTrackDuration(event.target.value)}
-              disabled={isCreating}
-            />
-
-            <select
-              value={selectedAlbumId}
-              onChange={(event) => setSelectedAlbumId(event.target.value)}
-              disabled={isCreating || albums.length === 0}
-            >
-              <option value="">Select an album...</option>
-              {albums.map((album) => (
-                <option key={album.id} value={album.id}>
-                  {album.title}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="submit"
-              disabled={
-                isCreating ||
-                isUpdating ||
-                deletingTrackId !== null ||
-                !trackTitle.trim() ||
-                !selectedAlbumId ||
-                (trackDuration.trim() !== '' &&
-                  (!Number.isInteger(Number(trackDuration)) ||
-                    Number(trackDuration) < 0))
-              }
-            >
-              <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
-              {isCreating ? 'Adding…' : 'Add Track'}
-            </button>
-          </div>
-
-          {trackTitle.length > 0 && !trackTitle.trim() && (
-            <p className="form-error">Track title cannot be empty.</p>
-          )}
-        </form>
-
-        {createError && <p className="form-error">{createError}</p>}
-
-        {deleteError && <p className="form-error">{deleteError}</p>}
-
+        {/* Loading, error, empty, and populated states */}
         {isLoading ? (
           <EmptyState message="Loading tracks…" loading />
         ) : error ? (
@@ -243,10 +101,11 @@ function TracksPage() {
         ) : tracks.length === 0 ? (
           <EmptyState
             icon={Music2}
-            title="No tracks yet"
-            description="Tracks you add to your library will appear here."
+            title="No tracks available"
+            description="Tracks will appear here as the shared music catalogue grows."
           />
         ) : (
+          // Display the track cards
           <div className="library-list">
             {tracks.map((track) => {
               const album = albums.find(
@@ -257,129 +116,27 @@ function TracksPage() {
                 (currentArtist) => currentArtist.id === album?.artist_id,
               )
 
+              const saved = isSaved(track.id)
+              const isProcessing = processingTrackId === track.id
+
               return (
-                <div
-                  className={`stat-card ${editingTrackId === track.id ? 'editing' : ''}`}
+                <MusicCard
                   key={track.id}
-                >
-                  {editingTrackId === track.id ? (
-                    <form
-                      onSubmit={handleUpdateTrack}
-                      className="library-edit-form"
-                    >
-                      <input
-                        type="text"
-                        value={editedTrackTitle}
-                        onChange={(event) =>
-                          setEditedTrackTitle(event.target.value)
-                        }
-                        disabled={isUpdating}
-                      />
-
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        placeholder="Duration (seconds, optional)"
-                        value={editedTrackDuration}
-                        onChange={(event) =>
-                          setEditedTrackDuration(event.target.value)
-                        }
-                        disabled={isUpdating}
-                      />
-
-                      <select
-                        value={editedAlbumId}
-                        onChange={(event) =>
-                          setEditedAlbumId(event.target.value)
-                        }
-                        disabled={isUpdating}
-                      >
-                        {albums.map((currentAlbum) => (
-                          <option key={currentAlbum.id} value={currentAlbum.id}>
-                            {currentAlbum.title}
-                          </option>
-                        ))}
-                      </select>
-
-                      <div className="library-edit-form-actions">
-                        <button
-                          type="submit"
-                          className="save-button"
-                          disabled={
-                            isUpdating ||
-                            !editedTrackTitle.trim() ||
-                            !editedAlbumId ||
-                            (editedTrackDuration.trim() !== '' &&
-                              (!Number.isInteger(Number(editedTrackDuration)) ||
-                                Number(editedTrackDuration) < 0))
-                          }
-                        >
-                          <Save
-                            size={16}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                          />
-                          {isUpdating ? 'Saving…' : 'Save'}
-                        </button>
-
-                        <button
-                          type="button"
-                          className="cancel-button"
-                          onClick={handleCancelEdit}
-                          disabled={isUpdating}
-                        >
-                          <X size={16} strokeWidth={1.8} aria-hidden="true" />
-                          Cancel
-                        </button>
-                      </div>
-
-                      {editError && <p className="form-error">{editError}</p>}
-                    </form>
-                  ) : (
-                    <>
-                      <h3>{track.title}</h3>
-                      <span className="album-card-artist">
-                        {album?.title ?? 'Unknown album'}
-                        {artist ? ` · ${artist.name}` : ''}
-                        {' · '}
-                        {formatDuration(track.duration)}
-                      </span>
-
-                      <div className="library-card-actions">
-                        <button
-                          type="button"
-                          className="edit-button"
-                          onClick={() => handleEditClick(track)}
-                          disabled={editingTrackId !== null}
-                        >
-                          <Pencil
-                            size={16}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                          />
-                          Edit
-                        </button>
-
-                        <button
-                          type="button"
-                          className="delete-button"
-                          onClick={() => handleDeleteTrack(track)}
-                          disabled={deletingTrackId !== null || isUpdating}
-                        >
-                          <Trash2
-                            size={16}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                          />
-                          {deletingTrackId === track.id
-                            ? 'Deleting…'
-                            : 'Delete'}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
+                  title={track.title}
+                  subtitle={`${album?.title ?? 'Unknown album'} · ${
+                    artist?.name ?? 'Unknown artist'
+                  } · ${formatDuration(track.duration)}`}
+                  imageUrl={album?.image_url}
+                  icon={Music2}
+                  isSaved={saved}
+                  action={
+                    <CollectionButton
+                      isSaved={saved}
+                      isLoading={isCollectionLoading || isProcessing}
+                      onClick={() => handleCollectionToggle(track)}
+                    />
+                  }
+                />
               )
             })}
           </div>

@@ -105,3 +105,19 @@ class PasswordResetRequest(BaseModel):
 # Defines the generic response returned by password recovery endpoints.
 class PasswordResetResponse(BaseModel):
     message: str
+
+
+# Defines the listening history data displayed on a public profile.
+class PublicRecentTrackResponse(BaseModel):
+    title: str
+    artist: str
+    album: str | None = None
+    album_image_url: str | None = None
+    artist_image_url: str | None = None
+    played_at: datetime
+
+
+# Defines the public information returned when viewing a user's profile.
+class PublicProfileResponse(BaseModel):
+    username: str
+    recent_tracks: list[PublicRecentTrackResponse] = Field(default_factory=list)

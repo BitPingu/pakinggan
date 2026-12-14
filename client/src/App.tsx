@@ -5,6 +5,8 @@ import AppLayout from './components/AppLayout/AppLayout'
 import EmptyState from './components/EmptyState/EmptyState'
 import { useAuth } from './hooks/useAuth'
 import DashboardPage from './pages/DashboardPage'
+import ExplorePage from './pages/ExplorePage'
+import MyCollectionPage from './pages/MyCollectionPage'
 import ArtistsPage from './pages/ArtistsPage'
 import AlbumsPage from './pages/AlbumsPage'
 import TracksPage from './pages/TracksPage'
@@ -16,6 +18,8 @@ import SettingsPage from './pages/SettingsPage'
 import ListeningHistoryPage from './pages/ListeningHistoryPage'
 import NowPlayingPage from './pages/NowPlayingPage'
 import LandingPage from './pages/LandingPage'
+import PublicProfilePage from './pages/PublicProfilePage'
+import NotFoundPage from './pages/NotFoundPage'
 import './App.css'
 
 // Warns the user when their session is close to expiring from inactivity.
@@ -158,19 +162,26 @@ function App() {
         {/* Protected application pages */}
         <Route element={<ProtectedLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+
+          {/* Shared music catalogue */}
+          <Route path="/explore" element={<ExplorePage />} />
           <Route path="/artists" element={<ArtistsPage />} />
           <Route path="/albums" element={<AlbumsPage />} />
           <Route path="/tracks" element={<TracksPage />} />
+
+          {/* Personal music collection */}
+          <Route path="/library" element={<MyCollectionPage />} />
+
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/history" element={<ListeningHistoryPage />} />
           <Route path="/now-playing" element={<NowPlayingPage />} />
         </Route>
 
-        {/* Redirect unknown URLs */}
-        <Route
-          path="*"
-          element={<Navigate to={user ? '/dashboard' : '/'} replace />}
-        />
+        {/* Public music profiles */}
+        <Route path="/user/:username" element={<PublicProfilePage />} />
+
+        {/* Display a not-found page for unknown routes */}
+        <Route path="*" element={<NotFoundPage type="page" />} />
       </Routes>
     </>
   )

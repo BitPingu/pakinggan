@@ -18,7 +18,16 @@
 }
 
 .history-entry-info {
+  flex: 1;
   min-width: 0;
+}
+
+.history-entry-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
 .history-entry-info h3 {
@@ -77,8 +86,17 @@
 
 @media (max-width: 600px) {
   .history-entry {
-    align-items: flex-start;
-    flex-direction: column;
+    align-items: center;
+    flex-direction: row;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .history-entry-actions {
     gap: 8px;
+  }
+
+  .history-entry-date {
+    display: none;
   }
 }

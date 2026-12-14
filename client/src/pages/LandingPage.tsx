@@ -1,6 +1,7 @@
 import { ArrowRight, Disc3, History, Music2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import Brand from '../components/Brand/Brand'
 
 // Displays the public landing page.
 function LandingPage() {
@@ -11,12 +12,7 @@ function LandingPage() {
     <main className="landing-page">
       {/* Provides navigation based on the user's authentication state. */}
       <header className="landing-header">
-        <Link to="/" className="landing-brand" aria-label="home">
-          <span className="brand-icon">
-            <Music2 size={19} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="brand-name">pakinggan</span>
-        </Link>
+        <Brand />
 
         <nav className="landing-nav" aria-label="Main navigation">
           {isLoading ? null : user ? (
