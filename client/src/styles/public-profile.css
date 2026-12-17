@@ -134,6 +134,50 @@
   font-size: 14px;
 }
 
+/* Profile sharing */
+
+.public-profile-username-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.public-profile-share-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #393044;
+  border-radius: 8px;
+  background: #22212a;
+  color: #a78bfa;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.public-profile-share-button:hover {
+  border-color: #59477f;
+  background: #302842;
+  color: #c4b5fd;
+}
+
+.public-profile-share-button:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}
+
+.public-profile-share-message {
+  display: block;
+  margin-top: 8px;
+  color: #a78bfa;
+  font-size: 12px;
+}
+
 /* Last listened track */
 
 .public-profile-listening {

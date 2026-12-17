@@ -4,7 +4,7 @@ import { ApiError } from '../api/request'
 import { getPublicProfile } from '../api/auth'
 import type { PublicProfile } from '../types/user'
 import { useAuth } from '../hooks/useAuth'
-import { Disc3, Music2 } from 'lucide-react'
+import { Disc3, Music2, Share2 } from 'lucide-react'
 import NotFoundPage from './NotFoundPage'
 import AppLoadingScreen from '../components/AppLoadingScreen/AppLoadingScreen'
 import Brand from '../components/Brand/Brand'
@@ -28,10 +28,54 @@ function PublicProfilePage() {
   const { username } = useParams<{ username: string }>()
   const { user } = useAuth()
 
+  // Stores the fetched public profile and its loading state.
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
+
+  // Stores errors encountered while fetching the public profile.
   const [error, setError] = useState<string | null>(null)
 
+  // Tracks the result of copying the public profile link.
+  const [shareMessage, setShareMessage] = useState('')
+
+  // Copies the current public profile URL to the clipboard.
+  async function handleShare() {
+    const profileUrl = window.location.href
+
+    try {
+      // Uses the Clipboard API when available in a secure context.
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(profileUrl)
+      } else {
+        // Falls back to copying through a temporary text area.
+        const textArea = document.createElement('textarea')
+        textArea.value = profileUrl
+        textArea.style.position = 'fixed'
+        textArea.style.left = '-9999px'
+        textArea.setAttribute('readonly', '')
+
+        document.body.appendChild(textArea)
+
+        try {
+          textArea.select()
+
+          const copied = document.execCommand('copy')
+
+          if (!copied) {
+            throw new Error('Clipboard copy failed.')
+          }
+        } finally {
+          document.body.removeChild(textArea)
+        }
+      }
+
+      setShareMessage('Link copied!')
+    } catch {
+      setShareMessage('Unable to copy link.')
+    }
+  }
+
+  // Fetches the public profile whenever the username changes.
   useEffect(() => {
     if (!username) {
       return
@@ -42,17 +86,21 @@ function PublicProfilePage() {
     async function fetchProfile() {
       setLoading(true)
       setError(null)
+      setShareMessage('')
 
       try {
+        // Retrieves the requested public profile from the API.
         const data = await getPublicProfile(currentUsername)
         setProfile(data)
       } catch (err) {
+        // Handles missing profiles separately from other request errors.
         if (err instanceof ApiError && err.status === 404) {
           setError('Public profile not found.')
         } else {
           setError('Unable to load this profile. Please try again later.')
         }
       } finally {
+        // Ends the loading state after the request completes.
         setLoading(false)
       }
     }
@@ -60,18 +108,22 @@ function PublicProfilePage() {
     fetchProfile()
   }, [username])
 
+  // Displays a not-found page when no username is provided.
   if (!username) {
     return <NotFoundPage type="profile" />
   }
 
+  // Displays a loading screen while retrieving the profile.
   if (loading) {
     return <AppLoadingScreen message="Loading profile..." />
   }
 
+  // Displays a not-found page when the requested profile does not exist.
   if (error === 'Public profile not found.' || (!error && !profile)) {
     return <NotFoundPage type="profile" />
   }
 
+  // Displays a fallback message when another request error occurs.
   if (error || !profile) {
     return (
       <main className="public-profile-page">
@@ -80,6 +132,7 @@ function PublicProfilePage() {
     )
   }
 
+  // Retrieves the most recently played track, if available.
   const lastListenedTrack = profile.recent_tracks[0] ?? null
 
   return (
@@ -115,13 +168,36 @@ function PublicProfilePage() {
         <header className="public-profile-header">
           <span className="public-profile-eyebrow">MUSIC PROFILE</span>
 
+          {/* Displays the user's profile initial */}
           <div className="public-profile-avatar">
             {profile.username.charAt(0).toUpperCase()}
           </div>
 
+          {/* Displays the username and profile sharing action */}
           <div className="public-profile-info">
             <h1>{profile.username}</h1>
-            <p className="public-profile-username">@{profile.username}</p>
+
+            <div className="public-profile-username-row">
+              <p className="public-profile-username">@{profile.username}</p>
+
+              {/* Copies the public profile link */}
+              <button
+                type="button"
+                className="public-profile-share-button"
+                onClick={handleShare}
+                aria-label="Copy profile link"
+                title="Copy profile link"
+              >
+                <Share2 size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Displays feedback after attempting to copy the link */}
+            {shareMessage && (
+              <span className="public-profile-share-message" role="status">
+                {shareMessage}
+              </span>
+            )}
           </div>
         </header>
 
@@ -245,6 +321,7 @@ function PublicProfilePage() {
         </div>
       </div>
 
+      {/* Public profile footer */}
       <footer className="public-profile-footer">Pakinggan mo na!</footer>
     </main>
   )
